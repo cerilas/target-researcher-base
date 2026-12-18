@@ -239,10 +239,14 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.45rem 0.6rem;
+  padding: 0.45rem 0.65rem;
   border-radius: var(--radius-sm);
   background: #18181b;
   color: #e4e4e7;
+  font-size: 0.74rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-dot {
@@ -510,8 +514,8 @@ body {
   pointer-events: none;
 }
 
-.search-box input {
-  padding-inline-start: 2.3rem;
+.search-box input[type="search"] {
+  padding-inline-start: 2.35rem;
   min-block-size: 40px;
   font-size: 0.86rem;
 }
