@@ -40,8 +40,16 @@ export function createApp() {
   app.use("/api/admin", adminRouter);
   app.use("/api/invite", inviteRouter);
 
-  // Static assets
-  app.use(express.static(publicDir));
+  // Static assets with revalidation so Railway deploys never serve stale CSS/JS against new HTML
+  app.use(
+    express.static(publicDir, {
+      etag: true,
+      maxAge: 0,
+      setHeaders(res) {
+        res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      },
+    })
+  );
 
   // Professor invite HTML routes
   app.get(["/davet/:token", "/invite/:token"], (_req: Request, res: Response) => {

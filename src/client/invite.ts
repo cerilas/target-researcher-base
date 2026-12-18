@@ -109,7 +109,7 @@ function renderProfessorHeader(r: InviteResearcherPayload): void {
 
   if (avatarSlot) {
     if (r.photoUrl) {
-      avatarSlot.innerHTML = `<img class="avatar" style="inline-size:4rem; block-size:4rem;" src="${escapeHtml(r.photoUrl)}" alt="${escapeHtml(r.fullName)}">`;
+      avatarSlot.innerHTML = `<img class="avatar" src="${escapeHtml(r.photoUrl)}" alt="${escapeHtml(r.fullName)}">`;
     } else {
       const initials = r.fullName
         .split(/\s+/)
@@ -118,7 +118,7 @@ function renderProfessorHeader(r: InviteResearcherPayload): void {
         .map((p) => p[0])
         .join("")
         .toLocaleUpperCase("tr-TR");
-      avatarSlot.innerHTML = `<div class="avatar" style="inline-size:4rem; block-size:4rem;">${escapeHtml(initials)}</div>`;
+      avatarSlot.innerHTML = `<div class="avatar">${escapeHtml(initials)}</div>`;
     }
   }
 
@@ -301,7 +301,7 @@ function renderEditableAreas(): void {
 
           ${
             area.evidence
-              ? `<div class="hint"><strong>AKBİS / CV Dayanağı:</strong> ${escapeHtml(area.evidence)}</div>`
+              ? `<div class="evidence-callout"><strong>AKBİS / CV Dayanağı:</strong> ${escapeHtml(area.evidence)}</div>`
               : ""
           }
         </div>
@@ -395,6 +395,25 @@ function initEvents(): void {
   ) as HTMLInputElement | null;
 
   if (dropzone && fileInput) {
+    const updateSelectedFileChip = () => {
+      const chip = document.getElementById("selected-file-chip");
+      if (!chip) return;
+      const f = fileInput.files?.[0];
+      if (!f) {
+        chip.hidden = true;
+        chip.textContent = "";
+        return;
+      }
+      const sizeKb =
+        f.size < 1024 * 1024
+          ? `${(f.size / 1024).toFixed(1)} KB`
+          : `${(f.size / (1024 * 1024)).toFixed(2)} MB`;
+      chip.textContent = `Seçilen Dosya: ${f.name} (${sizeKb})`;
+      chip.hidden = false;
+    };
+
+    fileInput.addEventListener("change", updateSelectedFileChip);
+
     dropzone.addEventListener("dragover", (e) => {
       e.preventDefault();
       dropzone.classList.add("is-dragover");
@@ -407,6 +426,7 @@ function initEvents(): void {
       dropzone.classList.remove("is-dragover");
       if (e.dataTransfer?.files?.length) {
         fileInput.files = e.dataTransfer.files;
+        updateSelectedFileChip();
       }
     });
   }
