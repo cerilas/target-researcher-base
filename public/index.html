@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TTO Akademisyen AKBİS &amp; Sanayi Danışmanlık Paneli</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -52,25 +55,58 @@
     </section>
 
     <div id="dashboard-content">
+      <!-- Quick Workflow Overview Strip -->
+      <div class="workflow-strip" aria-label="Süreç Akışı">
+        <span class="wf-step"><span class="wf-num">1</span> AKBİS Linki Ekle</span>
+        <span class="wf-arrow" aria-hidden="true">→</span>
+        <span class="wf-step"><span class="wf-num">2</span> Düzenli PostgreSQL Senkronizasyonu</span>
+        <span class="wf-arrow" aria-hidden="true">→</span>
+        <span class="wf-step"><span class="wf-num">3</span> Davet Linki Oluştur</span>
+        <span class="wf-arrow" aria-hidden="true">→</span>
+        <span class="wf-step"><span class="wf-num">4</span> Hoca CV Yükler &amp; Gemini Top 5 Çıkarır</span>
+        <span class="wf-arrow" aria-hidden="true">→</span>
+        <span class="wf-step"><span class="wf-num">5</span> Onaylı Alanlar Panele Kaydolur</span>
+      </div>
+
       <!-- KPI Cards -->
       <section class="kpi-grid" aria-label="Özet İstatistikler">
-        <div class="kpi-card">
-          <div class="kpi-label">Kayıtlı Akademisyen</div>
+        <div class="kpi-card kpi-card--blue">
+          <div class="kpi-top">
+            <div class="kpi-label">Kayıtlı Akademisyen</div>
+            <div class="kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpi-total">0</div>
           <div class="kpi-meta" id="kpi-sync-info">Otomatik AKBİS takibi aktif</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Toplam Yayın &amp; Çıktı</div>
+        <div class="kpi-card kpi-card--indigo">
+          <div class="kpi-top">
+            <div class="kpi-label">Toplam Yayın &amp; Çıktı</div>
+            <div class="kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpi-outputs">0</div>
           <div class="kpi-meta" id="kpi-outputs-detail">Makale, Proje, Patent, Bildiri</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Gönderilen Davet / CV</div>
+        <div class="kpi-card kpi-card--amber">
+          <div class="kpi-top">
+            <div class="kpi-label">Gönderilen Davet / CV</div>
+            <div class="kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpi-invited">0</div>
           <div class="kpi-meta" id="kpi-cv-count">0 akademisyen CV yükledi</div>
         </div>
-        <div class="kpi-card">
-          <div class="kpi-label">Danışmanlık Onaylanan</div>
+        <div class="kpi-card kpi-card--green">
+          <div class="kpi-top">
+            <div class="kpi-label">Danışmanlık Onaylanan</div>
+            <div class="kpi-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            </div>
+          </div>
           <div class="kpi-value" id="kpi-approved">0</div>
           <div class="kpi-meta" id="kpi-gemini-status">Gemini API durumu kontrol ediliyor...</div>
         </div>
