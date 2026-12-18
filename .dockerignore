@@ -1,0 +1,8 @@
+node_modules
+dist
+public/assets
+.pglite-data
+.git
+.env
+*.log
+tests

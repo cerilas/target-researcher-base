@@ -1,0 +1,41 @@
+{
+  "name": "target-researcher-base",
+  "version": "1.0.0",
+  "description": "Gaziantep TTO Akademisyen AKBİS Profil Takip, CV Yükleme ve Gemini AI Sanayi Danışmanlık Alanı Belirleme Platformu",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "npm run build:client && tsx watch src/server.ts",
+    "build:client": "esbuild src/client/admin.ts src/client/invite.ts --bundle --format=esm --target=es2022 --outdir=public/assets --sourcemap",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build": "npm run build:client && npm run build:server",
+    "start": "node dist/server.js",
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit",
+    "test": "tsx tests/e2e.test.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^3.11.1",
+    "cheerio": "^1.0.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "mammoth": "^1.9.0",
+    "multer": "^2.0.0",
+    "node-cron": "^3.0.3",
+    "pg": "^8.14.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "@types/express": "^5.0.0",
+    "@types/multer": "^1.4.12",
+    "@types/node": "^22.13.10",
+    "@types/node-cron": "^3.0.11",
+    "@types/pg": "^8.11.11",
+    "esbuild": "^0.25.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}
