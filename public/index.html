@@ -3,218 +3,224 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>TTO Akademisyen AKBİS &amp; Sanayi Danışmanlık Paneli</title>
+  <title>TTO Researcher Base — AKBİS &amp; Sanayi Danışmanlık Paneli</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
+  <div class="app-shell">
+    <!-- Left Dark SaaS Sidebar -->
+    <aside class="sidebar" aria-label="Ana Menü">
+      <div class="sidebar-brand">
         <div class="brand-mark" aria-hidden="true">TTO</div>
-        <div class="brand-text">
-          <h1>Akademisyen AKBİS &amp; Sanayi Danışmanlık Platformu</h1>
-          <p>Otomatik AKBİS Senkronizasyonu • CV Analizi • Top 5 Sanayi Danışmanlık Alanı</p>
-        </div>
-      </div>
-      <div class="topbar-actions">
-        <button type="button" id="btn-sync-all" class="btn btn-dark-ghost btn-sm">
-          Tümünü Şimdi Çek
-        </button>
-        <a href="/api/admin/export.csv" id="btn-export-csv" class="btn btn-dark-ghost btn-sm">
-          Excel (CSV) İndir
-        </a>
-        <button type="button" id="btn-open-settings" class="btn btn-primary btn-sm">
-          Gemini API &amp; Ayarlar
-        </button>
-        <button type="button" id="btn-logout" class="btn btn-dark-ghost btn-sm" hidden>
-          Çıkış
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="page-container" id="main-app">
-    <!-- Optional Login Card (only visible if ADMIN_PASSWORD is active and not logged in) -->
-    <section class="card" id="login-section" hidden style="max-inline-size: 460px; margin-inline: auto; margin-block-start: 3rem;">
-      <div class="card-header">
         <div>
-          <h2 id="login-form-heading">Yönetici Girişi</h2>
-          <p class="card-subtitle">Devam etmek için TTO yönetim parolasını girin.</p>
+          <div class="brand-name">Researcher Base</div>
+          <div class="brand-sub">AKBİS &amp; Danışmanlık AI</div>
         </div>
       </div>
-      <form id="login-form" action="/api/admin/auth/login" method="POST" aria-labelledby="login-form-heading">
-        <div class="field">
-          <label for="admin-password">Yönetici Parolası <span class="req-star" aria-hidden="true">*</span></label>
-          <input type="password" id="admin-password" name="password" autocomplete="current-password" required>
-        </div>
-        <button type="submit" class="btn btn-primary" style="inline-size: 100%;">Panele Giriş Yap</button>
-      </form>
-    </section>
 
-    <div id="dashboard-content">
-      <!-- Quick Workflow Overview Strip -->
-      <div class="workflow-strip" aria-label="Süreç Akışı">
-        <span class="wf-step"><span class="wf-num">1</span> AKBİS Linki Ekle</span>
-        <span class="wf-arrow" aria-hidden="true">→</span>
-        <span class="wf-step"><span class="wf-num">2</span> Düzenli PostgreSQL Senkronizasyonu</span>
-        <span class="wf-arrow" aria-hidden="true">→</span>
-        <span class="wf-step"><span class="wf-num">3</span> Davet Linki Oluştur</span>
-        <span class="wf-arrow" aria-hidden="true">→</span>
-        <span class="wf-step"><span class="wf-num">4</span> Hoca CV Yükler &amp; Gemini Top 5 Çıkarır</span>
-        <span class="wf-arrow" aria-hidden="true">→</span>
-        <span class="wf-step"><span class="wf-num">5</span> Onaylı Alanlar Panele Kaydolur</span>
+      <nav class="sidebar-nav">
+        <a href="/" class="nav-item is-active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Akademisyenler</span>
+        </a>
+        <button type="button" id="btn-sync-all" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          <span>Tümünü Şimdi Çek</span>
+        </button>
+        <a href="/api/admin/export.csv" id="btn-export-csv" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Excel (CSV) Dışa Aktar</span>
+        </a>
+        <button type="button" id="btn-open-settings" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Gemini API &amp; Ayarlar</span>
+        </button>
+        <button type="button" id="btn-logout" class="nav-item" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Çıkış Yap</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-status-row">
+          <span class="status-dot status-dot--green" aria-hidden="true"></span>
+          <span id="kpi-sync-info">Otomatik AKBİS takibi</span>
+        </div>
+        <div class="sidebar-status-row">
+          <span class="status-dot status-dot--amber" id="sidebar-gemini-dot" aria-hidden="true"></span>
+          <span id="kpi-gemini-status">Gemini API kontrol ediliyor...</span>
+        </div>
       </div>
+    </aside>
 
-      <!-- KPI Cards -->
-      <section class="kpi-grid" aria-label="Özet İstatistikler">
-        <div class="kpi-card kpi-card--blue">
-          <div class="kpi-top">
-            <div class="kpi-label">Kayıtlı Akademisyen</div>
-            <div class="kpi-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-          </div>
-          <div class="kpi-value" id="kpi-total">0</div>
-          <div class="kpi-meta" id="kpi-sync-info">Otomatik AKBİS takibi aktif</div>
-        </div>
-        <div class="kpi-card kpi-card--indigo">
-          <div class="kpi-top">
-            <div class="kpi-label">Toplam Yayın &amp; Çıktı</div>
-            <div class="kpi-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-            </div>
-          </div>
-          <div class="kpi-value" id="kpi-outputs">0</div>
-          <div class="kpi-meta" id="kpi-outputs-detail">Makale, Proje, Patent, Bildiri</div>
-        </div>
-        <div class="kpi-card kpi-card--amber">
-          <div class="kpi-top">
-            <div class="kpi-label">Gönderilen Davet / CV</div>
-            <div class="kpi-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-            </div>
-          </div>
-          <div class="kpi-value" id="kpi-invited">0</div>
-          <div class="kpi-meta" id="kpi-cv-count">0 akademisyen CV yükledi</div>
-        </div>
-        <div class="kpi-card kpi-card--green">
-          <div class="kpi-top">
-            <div class="kpi-label">Danışmanlık Onaylanan</div>
-            <div class="kpi-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            </div>
-          </div>
-          <div class="kpi-value" id="kpi-approved">0</div>
-          <div class="kpi-meta" id="kpi-gemini-status">Gemini API durumu kontrol ediliyor...</div>
-        </div>
-      </section>
-
-      <!-- Add Researcher Form -->
-      <section class="card">
+    <!-- Main Workspace -->
+    <main class="main-workspace" id="main-app">
+      <!-- Optional Login Card -->
+      <section class="card" id="login-section" hidden style="max-inline-size: 420px; margin-inline: auto; margin-block-start: 4rem;">
         <div class="card-header">
           <div>
-            <h2 id="add-researcher-heading">Yeni Akademisyen AKBİS Profili Ekle</h2>
-            <p class="card-subtitle">
-              Tek bir AKBİS profil linki veya alt alta birden fazla link girebilirsiniz. Tüm akademik bilgiler anında çekilip PostgreSQL veritabanına kaydedilir ve düzenli aralıklarla güncellenir.
-            </p>
+            <h2 id="login-form-heading">Yönetici Girişi</h2>
+            <p class="card-subtitle">Devam etmek için TTO yönetim parolasını girin.</p>
           </div>
         </div>
-
-        <form id="add-researcher-form" action="/api/admin/researchers" method="POST" aria-labelledby="add-researcher-heading">
+        <form id="login-form" action="/api/admin/auth/login" method="POST" aria-labelledby="login-form-heading">
           <div class="field">
-            <label for="akbis-urls">
-              AKBİS Profil Linki (veya alt alta birden fazla link) <span class="req-star" aria-hidden="true">*</span>
-            </label>
-            <textarea
-              id="akbis-urls"
-              name="urls"
-              rows="2"
-              required
-              autocorrect="off"
-              autocapitalize="none"
-              spellcheck="false"
-              aria-describedby="akbis-urls-hint"
-              placeholder="https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik"
-            ></textarea>
-            <span id="akbis-urls-hint" class="hint">
-              Örnek: <code>https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik</code>
-            </span>
+            <label for="admin-password">Yönetici Parolası <span class="req-star" aria-hidden="true">*</span></label>
+            <input type="password" id="admin-password" name="password" autocomplete="current-password" required>
           </div>
-          <div style="display: flex; flex-wrap: wrap; gap: 0.65rem; align-items: center;">
-            <button type="submit" id="btn-add-submit" class="btn btn-primary">
-              AKBİS Bilgilerini Çek ve Kaydet
-            </button>
-            <button type="button" id="btn-fill-sample" class="btn btn-secondary btn-sm">
-              Örnek Profil Linkini Doldur
-            </button>
-          </div>
+          <button type="submit" class="btn btn-primary" style="inline-size: 100%;">Panele Giriş Yap</button>
         </form>
       </section>
 
-      <!-- Researchers Table Card -->
-      <section class="card">
-        <div class="card-header">
+      <div id="dashboard-content">
+        <!-- Clean Page Header -->
+        <header class="page-header">
           <div>
-            <h2>Akademisyen Listesi ve Sanayi Danışmanlık Alanları</h2>
-            <p class="card-subtitle">
-              AKBİS profilleri, davet linkleri, yüklenen güncel CV'ler ve akademisyenlerin onayladığı danışmanlık alanları.
-            </p>
+            <h1>Akademisyen Portföyü</h1>
+            <p>AKBİS profillerini senkronize edin, davet linki gönderin ve onaylı sanayi danışmanlık alanlarını yönetin.</p>
           </div>
-        </div>
+        </header>
 
-        <search>
-          <form id="filter-form" action="/" method="GET" class="filter-bar" aria-label="Akademisyen arama ve filtreleme">
-            <div class="field" style="margin-block-end: 0;">
-              <label for="search-q">Akademisyen, Bölüm veya Danışmanlık Alanı Ara</label>
-              <input
-                type="search"
-                id="search-q"
-                name="q"
-                autocorrect="off"
-                autocapitalize="none"
-                spellcheck="false"
-                placeholder="Ad soyad, bölüm, anahtar kelime veya danışmanlık alanı..."
-              >
+        <!-- Compact Bento KPI Row -->
+        <section class="kpi-grid" aria-label="Özet İstatistikler">
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Kayıtlı Akademisyen</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+              </span>
             </div>
-            <div class="field" style="margin-block-end: 0;">
-              <label for="filter-status">Süreç Durumu</label>
-              <select id="filter-status" name="status">
-                <option value="all">Tüm Durumlar</option>
-                <option value="scraped">AKBİS Çekildi (Davet Bekliyor)</option>
-                <option value="invited">Davet Gönderildi</option>
-                <option value="cv_uploaded">CV Yüklendi / İnceleniyor</option>
-                <option value="approved">Danışmanlık Alanları Onaylandı</option>
-              </select>
+            <div class="kpi-value" id="kpi-total">0</div>
+            <div class="kpi-meta">PostgreSQL üzerinde aktif takip</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Toplam Yayın &amp; Çıktı</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpi-outputs">0</div>
+            <div class="kpi-meta" id="kpi-outputs-detail">0 Makale • 0 Proje • 0 Patent</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Davet &amp; Güncel CV</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpi-invited">0</div>
+            <div class="kpi-meta" id="kpi-cv-count">0 akademisyen CV yükledi</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-top">
+              <span class="kpi-label">Onaylanan Danışmanlık</span>
+              <span class="kpi-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+              </span>
+            </div>
+            <div class="kpi-value" id="kpi-approved">0</div>
+            <div class="kpi-meta">Sanayi eşleştirmesine hazır</div>
+          </div>
+        </section>
+
+        <!-- Sleek Compact Quick-Add AKBIS Bar -->
+        <section class="quick-add-bar" aria-labelledby="add-researcher-heading">
+          <h2 id="add-researcher-heading" class="visually-hidden">Yeni Akademisyen AKBİS Profili Ekle</h2>
+          <form id="add-researcher-form" action="/api/admin/researchers" method="POST">
+            <div class="quick-add-row">
+              <div class="quick-add-input-wrap">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+                <label for="akbis-urls" class="visually-hidden">AKBİS Profil Linki</label>
+                <textarea
+                  id="akbis-urls"
+                  name="urls"
+                  rows="1"
+                  required
+                  autocorrect="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="AKBİS profil linkini yapıştırın (veya alt alta birden fazla link)..."
+                ></textarea>
+              </div>
+              <button type="button" id="btn-fill-sample" class="btn btn-secondary">
+                Örnek Link
+              </button>
+              <button type="submit" id="btn-add-submit" class="btn btn-primary">
+                + AKBİS Çek ve Ekle
+              </button>
+            </div>
+            <div class="quick-add-footer">
+              <span>Örnek: <code>https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik</code></span>
+              <span>Tüm yayın, proje, patent ve dersler otomatik çekilip periyodik güncellenir.</span>
             </div>
           </form>
-        </search>
+        </section>
 
-        <div tabindex="0" role="region" aria-labelledby="researchers-table-caption" class="table-wrapper">
-          <table class="data-table">
-            <caption id="researchers-table-caption">Kayıtlı Akademisyenler ve Sanayi Danışmanlık Profilleri</caption>
-            <thead>
-              <tr>
-                <th scope="col">Akademisyen</th>
-                <th scope="col">Birim / İletişim</th>
-                <th scope="col">AKBİS Çıktıları</th>
-                <th scope="col">Süreç Durumu</th>
-                <th scope="col">Sanayi Danışmanlık Alanları</th>
-                <th scope="col">İşlemler</th>
-              </tr>
-            </thead>
-            <tbody id="researchers-tbody">
-              <tr>
-                <td colspan="6" class="empty-state">Yükleniyor...</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
-  </main>
+        <!-- Researchers Data Table Surface -->
+        <section class="surface-card" aria-label="Akademisyen Listesi">
+          <div class="table-toolbar">
+            <div class="toolbar-title-group">
+              <h2 id="researchers-table-caption">Kayıtlı Akademisyenler</h2>
+            </div>
+
+            <search class="toolbar-controls">
+              <form id="filter-form" action="/" method="GET" style="display:flex; flex-wrap:wrap; gap:0.55rem; inline-size:100%; justify-content:flex-end;">
+                <div class="search-box">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <label for="search-q" class="visually-hidden">Akademisyen veya Danışmanlık Alanı Ara</label>
+                  <input
+                    type="search"
+                    id="search-q"
+                    name="q"
+                    autocorrect="off"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    placeholder="İsim, bölüm veya alan ara..."
+                  >
+                </div>
+                <label for="filter-status" class="visually-hidden">Süreç Durumu</label>
+                <select id="filter-status" name="status" class="toolbar-select">
+                  <option value="all">Tüm Durumlar</option>
+                  <option value="scraped">AKBİS Çekildi</option>
+                  <option value="invited">Davet Gönderildi</option>
+                  <option value="cv_uploaded">CV Yüklendi / İnceleniyor</option>
+                  <option value="approved">Onaylandı</option>
+                </select>
+              </form>
+            </search>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="researchers-table-caption" class="table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Akademisyen</th>
+                  <th scope="col">Birim / İletişim</th>
+                  <th scope="col">AKBİS Çıktıları</th>
+                  <th scope="col">Süreç Durumu</th>
+                  <th scope="col">Sanayi Danışmanlık Alanları</th>
+                  <th scope="col">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody id="researchers-tbody">
+                <tr>
+                  <td colspan="6" class="empty-state">Yükleniyor...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
 
   <!-- Live Status Notification -->
   <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
@@ -226,29 +232,29 @@
       <button type="button" class="btn btn-secondary btn-sm" data-close-dialog="invite-dialog">Kapat</button>
     </div>
     <div class="dialog-body">
-      <p id="invite-dialog-desc" style="margin-block-start: 0; color: var(--text-muted); font-size: 0.93rem;">
-        Aşağıdaki özel davet bağlantısını akademisyene gönderebilirsiniz. Akademisyen bu bağlantı üzerinden güncel CV'sini yükleyecek ve Gemini AI tarafından önerilen Top 5 sanayi danışmanlık alanını düzenleyip onaylayacaktır.
+      <p id="invite-dialog-desc" style="margin-block-start: 0; color: var(--text-muted); font-size: 0.88rem;">
+        Bu özel bağlantıyı hocaya gönderin. Hoca güncel CV'sini yükledikten sonra Gemini AI tarafından önerilen Top 5 sanayi danışmanlık alanını düzenleyip onaylayacaktır.
       </p>
       <div class="invite-link-box" style="margin-block-end: 1rem;">
         <code id="invite-url-code"></code>
-        <button type="button" id="btn-copy-invite" class="btn btn-primary btn-sm">Linki Kopyala</button>
-        <a href="#" id="btn-open-invite" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Yeni Sekmede Aç</a>
+        <button type="button" id="btn-copy-invite" class="btn btn-primary btn-sm">Kopyala</button>
+        <a href="#" id="btn-open-invite" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Aç ↗</a>
       </div>
       <div class="field" style="margin-block-end: 0;">
-        <label for="invite-message-template">Hazır Davet Mesajı (Kopyalayıp E-posta / WhatsApp ile Gönderebilirsiniz)</label>
+        <label for="invite-message-template">Hazır Davet Mesajı</label>
         <textarea id="invite-message-template" name="invite_template" rows="5" readonly></textarea>
       </div>
     </div>
     <div class="dialog-footer">
-      <button type="button" id="btn-copy-template" class="btn btn-secondary btn-sm">Mesaj Metnini Kopyala</button>
-      <button type="button" id="btn-regenerate-invite" class="btn btn-danger btn-sm">Yeni Link Üret (Eskisini İptal Et)</button>
+      <button type="button" id="btn-copy-template" class="btn btn-secondary btn-sm">Mesajı Kopyala</button>
+      <button type="button" id="btn-regenerate-invite" class="btn btn-danger btn-sm">Linki Yenile</button>
     </div>
   </dialog>
 
   <!-- Settings & Gemini API Key Dialog -->
   <dialog id="settings-dialog" class="dialog-narrow" closedby="any" aria-labelledby="settings-dialog-title">
     <div class="dialog-header">
-      <h1 id="settings-dialog-title">Gemini API &amp; Otomatik Senkronizasyon Ayarları</h1>
+      <h1 id="settings-dialog-title">Gemini API &amp; Senkronizasyon Ayarları</h1>
       <button type="button" class="btn btn-secondary btn-sm" data-close-dialog="settings-dialog">Kapat</button>
     </div>
     <form id="settings-form" action="/api/admin/settings" method="POST">
@@ -278,22 +284,22 @@
             </button>
           </div>
           <span id="gemini-key-hint" class="hint">
-            <code>.env</code> dosyasındaki <code>GEMINI_API_KEY</code> değerini kullanabilir veya buradan doğrudan PostgreSQL'e kaydedebilirsiniz.
+            <code>.env</code> dosyasından okunabilir veya buradan doğrudan PostgreSQL'e kaydedilebilir.
           </span>
         </div>
 
         <div class="field">
           <label for="setting-gemini-model">Gemini Modeli</label>
           <select id="setting-gemini-model" name="geminiModel">
-            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Önerilen - Hızlı &amp; Dengeli Multimodal)</option>
+            <option value="gemini-4-hydrogen">gemini-4-hydrogen (Önerilen - Hızlı Multimodal)</option>
             <option value="gemini-4-neon">gemini-4-neon (İleri Seviye Analiz)</option>
-            <option value="gemini-4-carbon">gemini-4-carbon (En Yüksek Muhakeme Kapasitesi)</option>
-            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (En Düşük Maliyet / Yüksek Hız)</option>
+            <option value="gemini-4-carbon">gemini-4-carbon (En Yüksek Muhakeme)</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Yüksek Hız / Düşük Maliyet)</option>
           </select>
         </div>
 
         <div class="field" style="margin-block-end: 0.5rem;">
-          <label for="setting-cron">AKBİS Düzenli Çekim Periyodu (Cron İfadesi)</label>
+          <label for="setting-cron">AKBİS Çekim Periyodu (Cron)</label>
           <input
             type="text"
             id="setting-cron"
@@ -306,31 +312,29 @@
             value="0 */12 * * *"
           >
           <span id="cron-hint" class="hint">
-            Varsayılan <code>0 */12 * * *</code> (her 12 saatte bir tüm hocaların AKBİS verilerini günceller). Her gece 03:00 için: <code>0 3 * * *</code>.
+            Varsayılan <code>0 */12 * * *</code> (12 saatte bir). Her gece 03:00 için: <code>0 3 * * *</code>.
           </span>
         </div>
 
-        <div id="gemini-test-result" role="status" aria-live="polite" style="margin-block-start: 0.75rem; font-size: 0.88rem; font-weight: 600;"></div>
+        <div id="gemini-test-result" role="status" aria-live="polite" style="margin-block-start: 0.75rem; font-size: 0.85rem; font-weight: 600;"></div>
       </div>
       <div class="dialog-footer">
-        <button type="button" id="btn-test-gemini" class="btn btn-secondary">Gemini Bağlantısını Test Et</button>
-        <button type="submit" id="btn-save-settings" class="btn btn-primary">Ayarları Kaydet</button>
+        <button type="button" id="btn-test-gemini" class="btn btn-secondary">Bağlantıyı Test Et</button>
+        <button type="submit" id="btn-save-settings" class="btn btn-primary">Kaydet</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Researcher Full Detail Dialog (with Accessible Tablist) -->
+  <!-- Researcher Full Detail Dialog -->
   <dialog id="detail-dialog" closedby="any" aria-labelledby="detail-dialog-title">
     <div class="dialog-header">
       <div>
         <h1 id="detail-dialog-title">Akademisyen Detayı</h1>
-        <div id="detail-dialog-subtitle" style="font-size: 0.88rem; color: var(--text-muted); margin-block-start: 0.2rem;"></div>
+        <div id="detail-dialog-subtitle" style="font-size: 0.84rem; color: var(--text-muted); margin-block-start: 0.2rem;"></div>
       </div>
       <button type="button" class="btn btn-secondary btn-sm" data-close-dialog="detail-dialog">Kapat</button>
     </div>
-    <div class="dialog-body" id="detail-dialog-body">
-      <!-- Populated dynamically with accessible tabs & AKBİS + Consulting details -->
-    </div>
+    <div class="dialog-body" id="detail-dialog-body"></div>
   </dialog>
 
   <!-- Destructive Delete Confirmation Dialog -->
@@ -346,7 +350,7 @@
       </div>
       <div class="dialog-footer">
         <button value="cancel" class="btn btn-secondary" autofocus>Vazgeç</button>
-        <button value="delete" class="btn btn-danger">Evet, Kalıcı Olarak Sil</button>
+        <button value="delete" class="btn btn-danger">Kalıcı Olarak Sil</button>
       </div>
     </form>
   </dialog>

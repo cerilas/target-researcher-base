@@ -191,7 +191,14 @@ function renderKpis(data: OverviewResponse): void {
   if (geminiStatusEl) {
     geminiStatusEl.textContent = data.gemini.configured
       ? `Gemini aktif (${data.gemini.model})`
-      : "Gemini API Key girilmedi (Ayarlardan ekleyin)";
+      : "Gemini API Key girilmedi";
+  }
+  const geminiDot = document.getElementById("sidebar-gemini-dot");
+  if (geminiDot) {
+    geminiDot.classList.remove("status-dot--amber", "status-dot--green");
+    geminiDot.classList.add(
+      data.gemini.configured ? "status-dot--green" : "status-dot--amber"
+    );
   }
 
   // Update settings modal indicators
