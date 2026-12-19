@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Router, type Request, type Response } from "express";
 import cron from "node-cron";
 import {
@@ -62,6 +65,187 @@ adminRouter.get("/auth/status", (req: Request, res: Response) => {
 
 adminRouter.post("/auth/login", handleAdminLogin);
 adminRouter.post("/auth/logout", handleAdminLogout);
+
+// Publicly downloadable bundled local-agent script (contains no secrets or DB data)
+adminRouter.get("/agent/local-agent.cjs", (_req: Request, res: Response) => {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const agentPath = path.resolve(__dirname, "..", "..", "dist-agent", "local-agent.cjs");
+  if (!fs.existsSync(agentPath)) {
+    res.status(404).send("Ajan paketi henüz derlenmedi (npm run build:agent).");
+    return;
+  }
+  res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+  res.setHeader("Content-Disposition", 'attachment; filename="local-agent.cjs"');
+  res.sendFile(agentPath);
+});
+
+adminRouter.use(requireAdminAuth);
+
+adminRouter.get("/agent/download/mac", (req: Request, res: Response) => {
+  const baseUrl = buildPublicBaseUrl(req);
+  const pwd = String(req.query.password || "").replace(/'/g, "'\\''");
+  const script = `#!/bin/bash
+set -e
+
+echo "=================================================="
+echo "  GAUN TargeT TTO - Turkiye AKBIS Ajani (macOS)"
+echo "=================================================="
+echo ""
+
+REMOTE_URL="${baseUrl}"
+AGENT_DIR="$HOME/.gaun-target-agent"
+PLIST_PATH="$HOME/Library/LaunchAgents/com.gaun.target.local-sync.plist"
+LOG_PATH="$HOME/Library/Logs/gaun-target-local-agent.log"
+
+mkdir -p "$AGENT_DIR" "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+
+NODE_BIN="$(command -v node || true)"
+if [ -z "$NODE_BIN" ]; then
+  for p in /opt/homebrew/bin/node /usr/local/bin/node; do
+    if [ -x "$p" ]; then NODE_BIN="$p"; break; fi
+  done
+fi
+
+if [ -z "$NODE_BIN" ]; then
+  if command -v brew >/dev/null 2>&1; then
+    echo "Node.js kuruluyor (Homebrew)..."
+    brew install node
+    NODE_BIN="$(command -v node)"
+  else
+    echo "Node.js bulunamadi. Resmi Node.js kurulum sayfasi aciliyor..."
+    open "https://nodejs.org/en/download"
+    echo "Lutfen Node.js'i kurduktan sonra bu dosyayi tekrar calistirin."
+    read -p "Kapatmak icin Enter'a basin..."
+    exit 1
+  fi
+fi
+
+echo "1/3 Ajan dosyasi indiriliyor..."
+curl -fsSL "$REMOTE_URL/api/admin/agent/local-agent.cjs" -o "$AGENT_DIR/local-agent.cjs"
+
+echo "2/3 Arka plan servisi olusturuluyor..."
+cat > "$PLIST_PATH" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.gaun.target.local-sync</string>
+  <key>WorkingDirectory</key>
+  <string>$AGENT_DIR</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>$NODE_BIN</string>
+    <string>$AGENT_DIR/local-agent.cjs</string>
+    <string>--watch</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>$(dirname "$NODE_BIN"):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>REMOTE_PANEL_URL</key>
+    <string>$REMOTE_URL</string>${pwd ? `\n    <key>REMOTE_ADMIN_PASSWORD</key>\n    <string>${pwd}</string>` : ""}
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>$LOG_PATH</string>
+  <key>StandardErrorPath</key>
+  <string>$LOG_PATH</string>
+</dict>
+</plist>
+EOF
+
+echo "3/3 Servis baslatiliyor..."
+launchctl unload "$PLIST_PATH" >/dev/null 2>&1 || true
+launchctl load -w "$PLIST_PATH"
+
+echo ""
+echo "KURULUM TAMAMLANDI!"
+echo "Bu bilgisayar artik $REMOTE_URL uzerindeki AKBIS isteklerini arka planda otomatik ceker."
+echo "Log dosyasi: $LOG_PATH"
+echo ""
+read -p "Pencereyi kapatmak icin Enter'a basin..."
+`;
+
+  res.setHeader("Content-Type", "application/octet-stream");
+  res.setHeader(
+    "Content-Disposition",
+    'attachment; filename="GAUN-TargeT-Ajan-Mac.command"'
+  );
+  res.send(script);
+});
+
+adminRouter.get("/agent/download/windows", (req: Request, res: Response) => {
+  const baseUrl = buildPublicBaseUrl(req);
+  const pwd = String(req.query.password || "").replace(/"/g, "");
+  const bat = `@echo off
+setlocal
+chcp 65001 >nul
+echo ==================================================
+echo   GAUN TargeT TTO - Turkiye AKBIS Ajani (Windows)
+echo ==================================================
+echo.
+
+set "REMOTE_URL=${baseUrl}"
+set "AGENT_DIR=%USERPROFILE%\\.gaun-target-agent"
+set "STARTUP_DIR=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"
+
+if not exist "%AGENT_DIR%" mkdir "%AGENT_DIR%"
+
+where node >nul 2>nul
+if %errorlevel% neq 0 (
+  echo Node.js bulunamadi. Winget ile otomatik kuruluyor...
+  winget install -e --id OpenJS.NodeJS.LTS --silent --accept-package-agreements --accept-source-agreements
+  set "PATH=%ProgramFiles%\\nodejs;%PATH%"
+)
+
+where node >nul 2>nul
+if %errorlevel% neq 0 (
+  echo Node.js otomatik kurulamadi. Lutfen https://nodejs.org adresinden indirip kurun ve bu dosyayi tekrar calistirin.
+  start https://nodejs.org/en/download
+  pause
+  exit /b 1
+)
+
+echo 1/3 Ajan dosyasi indiriliyor...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest -Uri '%REMOTE_URL%/api/admin/agent/local-agent.cjs' -OutFile '%AGENT_DIR%\\local-agent.cjs'"
+
+echo 2/3 Baslangic ve arka plan baslaticisi olusturuluyor...
+(
+  echo @echo off
+  echo set "REMOTE_PANEL_URL=%REMOTE_URL%"
+  ${pwd ? `echo set "REMOTE_ADMIN_PASSWORD=${pwd}"` : "rem no password"}
+  echo cd /d "%AGENT_DIR%"
+  echo node "%AGENT_DIR%\\local-agent.cjs" --watch ^> "%AGENT_DIR%\\agent.log" 2^>^&1
+) > "%AGENT_DIR%\\run-agent.bat"
+
+(
+  echo Set WshShell = CreateObject("WScript.Shell"^)
+  echo WshShell.Run chr(34^) ^& "%AGENT_DIR%\\run-agent.bat" ^& chr(34^), 0
+  echo Set WshShell = Nothing
+) > "%STARTUP_DIR%\\GAUN-TargeT-AKBIS-Ajani.vbs"
+
+echo 3/3 Ajan arka planda baslatiliyor...
+wscript.exe "%STARTUP_DIR%\\GAUN-TargeT-AKBIS-Ajani.vbs"
+
+echo.
+echo KURULUM TAMAMLANDI!
+echo Ajan su anda arka planda calisiyor ve Windows acildiginda otomatik baslayacak.
+echo Log dosyasi: %AGENT_DIR%\\agent.log
+echo.
+pause
+`;
+
+  res.setHeader("Content-Type", "application/octet-stream");
+  res.setHeader(
+    "Content-Disposition",
+    'attachment; filename="GAUN-TargeT-Ajan-Windows.bat"'
+  );
+  res.send(bat.replace(/\r?\n/g, "\r\n"));
+});
 
 adminRouter.use(requireAdminAuth);
 

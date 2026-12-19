@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-agent/
 public/assets/
 .pglite-data/
 .env

@@ -39,6 +39,11 @@
           <span>Dışa Aktar (.csv)</span>
         </a>
 
+        <button type="button" id="btn-open-agent" class="btn btn-secondary btn-sm">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span>Ajan Kur (Win/Mac)</span>
+        </button>
+
         <button type="button" id="btn-open-settings" class="btn btn-secondary btn-sm">
           <span class="status-indicator-dot status-indicator-dot--warn" id="sidebar-gemini-dot" aria-hidden="true"></span>
           <span>Ayarlar</span>
@@ -398,6 +403,53 @@
     </form>
   </dialog>
 
-  <script type="module" src="/assets/admin.js?v=20261219-2"></script>
+  <!-- Local Relay Agent Download Dialog (Windows + macOS) -->
+  <dialog id="agent-dialog" class="dialog-narrow" closedby="any" aria-labelledby="agent-dialog-title">
+    <div class="dialog-header">
+      <h1 id="agent-dialog-title">Türkiye AKBİS Ajanı Kurulumu (Windows / macOS)</h1>
+      <button type="button" class="btn btn-secondary btn-sm" data-close-dialog="agent-dialog">Kapat</button>
+    </div>
+    <div class="dialog-body">
+      <p style="margin-block-start: 0; color: var(--text-secondary); font-size: 0.88rem;">
+        Üniversite AKBİS sunucusu yurt dışı sunucu IP'lerini engellediği için, akademisyen ekleyen Türkiye'deki bilgisayarlarda bu küçük arka plan ajanının bir kez kurulması gerekir. Kurulum sonrası bilgisayar yeniden başlasa bile otomatik çalışır.
+      </p>
+
+      <div id="agent-password-field" class="field" hidden>
+        <label for="agent-admin-password">Panel Parolası (İsteğe bağlı — kurulum dosyasına gömülür)</label>
+        <input type="password" id="agent-admin-password" placeholder="Panel giriş parolanızı yazın...">
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem; margin-block-start: 1rem;">
+        <div class="detail-item" style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
+          <div>
+            <strong>Windows 10 / 11</strong>
+            <div class="detail-meta" style="margin-block-end: 0;">
+              İndirilen <code>.bat</code> dosyasına çift tıklayın. Node.js yoksa otomatik kurulur ve arka planda sessizce başlatılır.
+            </div>
+          </div>
+          <a href="/api/admin/agent/download/windows" id="btn-download-win" class="btn btn-primary btn-sm">
+            Windows Kurulumu İndir (.bat)
+          </a>
+        </div>
+
+        <div class="detail-item" style="display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
+          <div>
+            <strong>macOS (Apple Silicon / Intel)</strong>
+            <div class="detail-meta" style="margin-block-end: 0;">
+              İndirilen <code>.command</code> dosyasına çift tıklayın (güvenlik uyarısı verirse Sağ Tık → Aç deyin).
+            </div>
+          </div>
+          <a href="/api/admin/agent/download/mac" id="btn-download-mac" class="btn btn-primary btn-sm">
+            macOS Kurulumu İndir (.command)
+          </a>
+        </div>
+      </div>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn btn-secondary" data-close-dialog="agent-dialog">Kapat</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/assets/admin.js?v=20261219-3"></script>
 </body>
 </html>

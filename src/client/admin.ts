@@ -437,6 +437,8 @@ async function loadOverview(): Promise<void> {
   if (dashContent) dashContent.hidden = false;
   if (topbarActions) topbarActions.hidden = false;
   if (logoutBtn) logoutBtn.hidden = !authJson.authEnabled;
+  const agentPwdField = document.getElementById("agent-password-field");
+  if (agentPwdField) agentPwdField.hidden = !authJson.authEnabled;
 
   const res = await fetch("/api/admin/overview");
   if (!res.ok) {
@@ -1257,6 +1259,32 @@ function initEventListeners(): void {
       await openInviteDialog(activeInviteResearcherId, true);
       showStatus("Yeni davet bağlantısı üretildi.", "success");
     });
+
+  // Agent Download Dialog (Windows / macOS)
+  const agentDlg = document.getElementById(
+    "agent-dialog"
+  ) as HTMLDialogElement | null;
+  document.getElementById("btn-open-agent")?.addEventListener("click", () => {
+    agentDlg?.showModal();
+  });
+
+  const agentPwdInput = document.getElementById(
+    "agent-admin-password"
+  ) as HTMLInputElement | null;
+  const winLink = document.getElementById(
+    "btn-download-win"
+  ) as HTMLAnchorElement | null;
+  const macLink = document.getElementById(
+    "btn-download-mac"
+  ) as HTMLAnchorElement | null;
+
+  agentPwdInput?.addEventListener("input", () => {
+    const q = agentPwdInput.value
+      ? `?password=${encodeURIComponent(agentPwdInput.value)}`
+      : "";
+    if (winLink) winLink.href = `/api/admin/agent/download/windows${q}`;
+    if (macLink) macLink.href = `/api/admin/agent/download/mac${q}`;
+  });
 
   // Settings Dialog
   const settingsDlg = document.getElementById(
