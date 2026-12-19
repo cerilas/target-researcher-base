@@ -911,12 +911,39 @@ async function openDetailDialog(researcherId: number): Promise<void> {
        </div>`
     : `<p class="hint">Akademisyen henüz güncel CV yüklemedi.</p>`;
 
+  const photoHtml = r.photoUrl
+    ? `<img src="${escapeHtml(r.photoUrl)}" alt="${escapeHtml(r.fullName)}" style="inline-size: 76px; block-size: 76px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border); flex: none; background: var(--surface-muted);">`
+    : `<div class="avatar" style="inline-size: 76px; block-size: 76px; border-radius: 8px; font-size: 1.35rem;">${escapeHtml(initialsOf(r.fullName))}</div>`;
+
   bodyEl.innerHTML = `
-    <div style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-block-end:1rem;">
-      ${r.basicField ? `<span class="badge badge-blue">${escapeHtml(r.basicField)}</span>` : ""}
-      ${r.scienceField ? `<span class="badge badge-blue">${escapeHtml(r.scienceField)}</span>` : ""}
-      ${r.keywords.map((k) => `<span class="badge badge-neutral">${escapeHtml(k)}</span>`).join("")}
-      ${r.externalLinks.map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="badge badge-green" style="text-decoration:none;">${escapeHtml(l.label)} ↗</a>`).join("")}
+    <div style="display: flex; flex-wrap: wrap; gap: 1.1rem; align-items: flex-start; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-subtle); margin-block-end: 1rem;">
+      ${photoHtml}
+      <div style="flex: 1 1 320px; min-inline-size: 0;">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; margin-block-end: 0.45rem;">
+          <div>
+            ${r.title ? `<span style="font-size: 0.76rem; font-weight: 600; color: var(--navy); text-transform: uppercase; letter-spacing: 0.03em;">${escapeHtml(r.title)}</span>` : ""}
+            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text);">${escapeHtml(r.fullName)}</div>
+          </div>
+          <a href="${escapeHtml(r.akbisUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+            AKBİS Profilini Aç ↗
+          </a>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.4rem 1rem; font-size: 0.83rem; color: var(--text-secondary); margin-block-end: 0.65rem;">
+          <div><span style="color: var(--text-muted);">Üniversite:</span> <strong>${escapeHtml(r.university || "—")}</strong></div>
+          <div><span style="color: var(--text-muted);">Fakülte:</span> <strong>${escapeHtml(r.faculty || "—")}</strong></div>
+          <div><span style="color: var(--text-muted);">Bölüm:</span> <strong>${escapeHtml(r.department || "—")}</strong></div>
+          <div><span style="color: var(--text-muted);">Bilim Alanı:</span> <strong>${escapeHtml(r.scienceField || r.basicField || "—")}</strong></div>
+          <div><span style="color: var(--text-muted);">E-posta:</span> <strong>${escapeHtml(r.email || "—")}</strong></div>
+          <div><span style="color: var(--text-muted);">Telefon:</span> <strong>${escapeHtml(r.phone || "—")}</strong></div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:0.38rem;">
+          ${r.basicField ? `<span class="badge badge-navy">${escapeHtml(r.basicField)}</span>` : ""}
+          ${r.keywords.map((k) => `<span class="badge badge-neutral">${escapeHtml(k)}</span>`).join("")}
+          ${r.externalLinks.map((l) => `<a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="badge badge-green" style="text-decoration:none;">${escapeHtml(l.label)} ↗</a>`).join("")}
+        </div>
+      </div>
     </div>
 
     <div class="tablist-scroller" role="tablist" aria-label="Akademisyen AKBİS ve Danışmanlık Bölümleri">
