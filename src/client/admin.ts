@@ -25,6 +25,7 @@ let allResearchers: ResearcherSummary[] = [];
 let activeInviteResearcherId: number | null = null;
 let pendingDeleteResearcher: ResearcherSummary | null = null;
 let toastTimer: number | undefined;
+let pendingPollTimer: number | undefined;
 
 function escapeHtml(raw: unknown): string {
   return String(raw ?? "")
@@ -340,7 +341,9 @@ function renderTable(): void {
       const syncMeta =
         r.syncStatus === "error"
           ? `<div style="margin-block-start:0.3rem;"><span class="badge badge-red" title="${escapeHtml(r.syncError)}">Senkronizasyon Hatası</span></div>`
-          : `<div class="hint" style="margin-block-start:0.25rem;">Güncelleme: ${escapeHtml(formatDateTr(r.lastSyncedAt))}</div>`;
+          : r.syncStatus === "pending" || r.syncStatus === "syncing"
+            ? `<div style="margin-block-start:0.3rem;"><span class="badge badge-amber" title="${escapeHtml(r.syncError || "Yerel ajan bekleniyor")}">Yerel Ajan Bekleniyor</span></div>`
+            : `<div class="hint" style="margin-block-start:0.25rem;">Güncelleme: ${escapeHtml(formatDateTr(r.lastSyncedAt))}</div>`;
 
       const cvBadge = r.latestCv
         ? `<div style="margin-block-start:0.35rem;">
@@ -445,6 +448,19 @@ async function loadOverview(): Promise<void> {
   allResearchers = data.researchers;
   renderKpis(data);
   renderTable();
+
+  const hasPending = allResearchers.some(
+    (r) => r.syncStatus === "pending" || r.syncStatus === "syncing"
+  );
+  if (pendingPollTimer) {
+    window.clearTimeout(pendingPollTimer);
+    pendingPollTimer = undefined;
+  }
+  if (hasPending) {
+    pendingPollTimer = window.setTimeout(() => {
+      loadOverview().catch(() => {});
+    }, 5000);
+  }
 }
 
 async function openInviteDialog(
@@ -1046,11 +1062,17 @@ function initEventListeners(): void {
       textarea.value = "";
       addDialog?.close();
       const addedCount = json.added?.length || 0;
+      const queuedCount = json.queuedCount || 0;
       const errCount = json.errors?.length || 0;
       if (errCount > 0) {
         showStatus(
           `${addedCount} akademisyen kaydedildi, ${errCount} bağlantıda hata oluştu: ${json.errors[0].error}`,
           "error"
+        );
+      } else if (queuedCount > 0) {
+        showStatus(
+          `${queuedCount} akademisyen yerel Türkiye ajanı sırasına alındı. Arka plan ajanı birkaç saniye içinde otomatik çekecektir.`,
+          "info"
         );
       } else {
         showStatus(

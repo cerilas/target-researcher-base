@@ -353,6 +353,43 @@ export async function markSyncError(
   );
 }
 
+export async function markSyncPending(
+  researcherId: number,
+  note = "Yerel Türkiye ajanı bekleniyor"
+): Promise<void> {
+  const db = getDb();
+  await db.query(
+    `
+    UPDATE researchers
+    SET
+      sync_status = 'pending',
+      sync_error = $2,
+      updated_at = NOW()
+    WHERE id = $1
+    `,
+    [researcherId, note]
+  );
+}
+
+export async function listPendingSyncResearchers(): Promise<
+  Array<{ id: number; akbisUrl: string; fullName: string }>
+> {
+  const db = getDb();
+  const res = await db.query(
+    `
+    SELECT id, akbis_url, full_name
+    FROM researchers
+    WHERE sync_status = 'pending'
+    ORDER BY updated_at ASC, id ASC
+    `
+  );
+  return res.rows.map((r) => ({
+    id: Number(r.id),
+    akbisUrl: String(r.akbis_url),
+    fullName: String(r.full_name),
+  }));
+}
+
 export async function addSyncLog(params: {
   researcherId: number | null;
   triggerType: "initial" | "manual" | "scheduled";

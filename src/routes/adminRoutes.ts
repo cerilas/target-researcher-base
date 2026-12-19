@@ -7,6 +7,7 @@ import {
   deleteSetting,
   getLatestResearcherCvWithData,
   getResearcherById,
+  listPendingSyncResearchers,
   listRecentSyncLogs,
   listResearchers,
   saveScrapedProfile,
@@ -156,13 +157,28 @@ adminRouter.post("/researchers", async (req: Request, res: Response) => {
       return;
     }
 
-    res.status(201).json({ added, errors });
+    const queuedCount = added.filter((r) => r.syncStatus === "pending").length;
+    res.status(201).json({ added, queuedCount, errors });
   } catch (err: any) {
     res.status(500).json({
       error: err?.message || "Akademisyen eklenirken hata oluştu.",
     });
   }
 });
+
+adminRouter.get(
+  "/researchers/pending-sync",
+  async (_req: Request, res: Response) => {
+    try {
+      const researchers = await listPendingSyncResearchers();
+      res.json({ researchers });
+    } catch (err: any) {
+      res.status(500).json({
+        error: err?.message || "Bekleyen senkronizasyon listesi alınamadı.",
+      });
+    }
+  }
+);
 
 adminRouter.get("/researchers/urls", async (_req: Request, res: Response) => {
   try {

@@ -15,7 +15,9 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit",
     "test": "tsx tests/e2e.test.ts",
-    "local-sync": "tsx scripts/local-sync.ts"
+    "local-sync": "tsx scripts/local-sync.ts",
+    "local-agent": "tsx scripts/local-sync.ts --watch",
+    "setup-local-agent": "tsx scripts/setup-local-agent.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",

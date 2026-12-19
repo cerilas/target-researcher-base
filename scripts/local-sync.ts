@@ -4,6 +4,7 @@ import { scrapeAkbisProfile } from "../src/services/akbisScraper.js";
 function parseArgs(argv: string[]): {
   remoteUrl: string;
   password: string;
+  watch: boolean;
   urls: string[];
 } {
   let remoteUrl = (process.env.REMOTE_PANEL_URL || "").trim();
@@ -12,25 +13,29 @@ function parseArgs(argv: string[]): {
     process.env.ADMIN_PASSWORD ||
     ""
   ).trim();
+  let watch = false;
   const urls: string[] = [];
 
   for (const arg of argv) {
-    if (arg.startsWith("--remote=")) {
+    if (arg === "--watch" || arg === "-w") {
+      watch = true;
+    } else if (arg.startsWith("--remote=")) {
       remoteUrl = arg.slice("--remote=".length).trim();
     } else if (arg.startsWith("--password=")) {
       password = arg.slice("--password=".length).trim();
     } else if (arg === "--help" || arg === "-h") {
       console.log(`
-GAUN TargeT TTO — Yerel (Türkiye IP) AKBİS Senkronizasyon Aracı
+GAUN TargeT TTO — Yerel (Türkiye IP) AKBİS Senkronizasyon Ajanı
 
 Kullanım:
-  1) Yeni akademisyen(ler)i Türkiye IP'nizden çekip canlı Railway paneline gönderin:
+  1) Arka plan ajanı olarak sürekli çalıştır (panelden eklenen tüm linkleri otomatik çeker):
+     npm run local-agent
+
+  2) Tek seferlik yeni akademisyen(ler)i çekip canlı Railway paneline gönder:
      npm run local-sync -- --remote=https://SENIN-SITE.up.railway.app "https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik"
 
-  2) Canlı Railway panelindeki TÜM kayıtlı akademisyenleri güncelleyin:
+  3) Tek seferlik tüm kayıtlı akademisyenleri güncelle:
      npm run local-sync -- --remote=https://SENIN-SITE.up.railway.app
-
-İpucu: .env dosyasına REMOTE_PANEL_URL=https://SENIN-SITE.up.railway.app eklerseniz her seferinde --remote yazmanız gerekmez.
 `);
       process.exit(0);
     } else if (arg.trim()) {
@@ -41,6 +46,7 @@ Kullanım:
   return {
     remoteUrl: remoteUrl.replace(/\/+$/, ""),
     password,
+    watch,
     urls,
   };
 }
@@ -80,14 +86,127 @@ async function authenticateIfNeeded(
   return setCookie.split(";")[0] || "";
 }
 
+async function scrapeAndPushOne(
+  remoteUrl: string,
+  authHeaders: Record<string, string>,
+  url: string
+): Promise<void> {
+  console.log(`[AKBİS Çekiliyor] ${url}`);
+  const profile = await scrapeAkbisProfile(url);
+  console.log(
+    `  -> Bulundu: ${profile.title} ${profile.fullName} (${profile.stats.articleCount} makale, ${profile.stats.projectCount} proje, ${profile.stats.patentCount} patent)`
+  );
+
+  const pushRes = await fetch(
+    `${remoteUrl}/api/admin/researchers/import-profile`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...authHeaders,
+      },
+      body: JSON.stringify({ profile }),
+    }
+  );
+
+  const pushJson = await pushRes.json().catch(() => ({}));
+  if (!pushRes.ok) {
+    throw new Error(pushJson.error || `HTTP ${pushRes.status}`);
+  }
+  console.log("  -> Canlı PostgreSQL veritabanına kaydedildi!");
+}
+
+async function runWatchLoop(remoteUrl: string, password: string) {
+  let cookie = "";
+  let lastFullSyncAt = 0;
+  const FULL_SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000;
+
+  console.log(`[Local Agent] Başlatıldı. Hedef: ${remoteUrl}`);
+  console.log(
+    "[Local Agent] Canlı paneldeki bekleyen AKBİS istekleri 8 saniyede bir kontrol ediliyor..."
+  );
+
+  while (true) {
+    try {
+      if (!cookie) {
+        cookie = await authenticateIfNeeded(remoteUrl, password);
+      }
+      const authHeaders: Record<string, string> = cookie
+        ? { Cookie: cookie }
+        : {};
+
+      const pendingRes = await fetch(
+        `${remoteUrl}/api/admin/researchers/pending-sync`,
+        { headers: authHeaders }
+      );
+
+      if (pendingRes.status === 401) {
+        cookie = "";
+        continue;
+      }
+
+      if (pendingRes.ok) {
+        const pendingJson = (await pendingRes.json()) as {
+          researchers: Array<{ id: number; akbisUrl: string; fullName: string }>;
+        };
+        for (const item of pendingJson.researchers) {
+          try {
+            await scrapeAndPushOne(remoteUrl, authHeaders, item.akbisUrl);
+          } catch (err: any) {
+            console.error(
+              `  -> HATA (${item.akbisUrl}): ${err?.message || err}`
+            );
+          }
+        }
+      }
+
+      if (Date.now() - lastFullSyncAt > FULL_SYNC_INTERVAL_MS) {
+        lastFullSyncAt = Date.now();
+        const listRes = await fetch(`${remoteUrl}/api/admin/researchers/urls`, {
+          headers: authHeaders,
+        });
+        if (listRes.ok) {
+          const listJson = (await listRes.json()) as {
+            researchers: Array<{ id: number; akbisUrl: string; fullName: string }>;
+          };
+          if (listJson.researchers.length > 0) {
+            console.log(
+              `[Local Agent] Periyodik güncelleme: ${listJson.researchers.length} akademisyen taranıyor...`
+            );
+            for (const item of listJson.researchers) {
+              try {
+                await scrapeAndPushOne(remoteUrl, authHeaders, item.akbisUrl);
+              } catch (err: any) {
+                console.error(
+                  `  -> HATA (${item.akbisUrl}): ${err?.message || err}`
+                );
+              }
+              await new Promise((r) => setTimeout(r, 400));
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error("[Local Agent] Bağlantı hatası:", err?.message || err);
+    }
+
+    await new Promise((r) => setTimeout(r, 8000));
+  }
+}
+
 async function main() {
-  const { remoteUrl, password, urls } = parseArgs(process.argv.slice(2));
+  const { remoteUrl, password, watch, urls } = parseArgs(process.argv.slice(2));
 
   if (!remoteUrl) {
     console.error(
-      "Hata: Canlı Railway adresi belirtilmedi.\nÖrnek: npm run local-sync -- --remote=https://uygulamaniz.up.railway.app \"https://akbis.gaziantep.edu.tr/detay/?A_ID=...\""
+      "Hata: Canlı Railway adresi belirtilmedi.\nÖrnek: npm run setup-local-agent -- https://uygulamaniz.up.railway.app"
     );
     process.exit(1);
+  }
+
+  if (watch) {
+    await runWatchLoop(remoteUrl, password);
+    return;
   }
 
   console.log(`Canlı sunucuya bağlanılıyor: ${remoteUrl}`);
@@ -119,29 +238,7 @@ async function main() {
 
   for (const url of targetUrls) {
     try {
-      console.log(`\n[AKBİS Çekiliyor] ${url}`);
-      const profile = await scrapeAkbisProfile(url);
-      console.log(
-        `  -> Bulundu: ${profile.title} ${profile.fullName} (${profile.stats.articleCount} makale, ${profile.stats.projectCount} proje, ${profile.stats.patentCount} patent)`
-      );
-
-      const pushRes = await fetch(
-        `${remoteUrl}/api/admin/researchers/import-profile`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...authHeaders,
-          },
-          body: JSON.stringify({ profile }),
-        }
-      );
-
-      const pushJson = await pushRes.json().catch(() => ({}));
-      if (!pushRes.ok) {
-        throw new Error(pushJson.error || `HTTP ${pushRes.status}`);
-      }
-      console.log("  -> Canlı PostgreSQL veritabanına kaydedildi!");
+      await scrapeAndPushOne(remoteUrl, authHeaders, url);
       ok++;
     } catch (err: any) {
       console.error(`  -> HATA: ${err?.message || err}`);

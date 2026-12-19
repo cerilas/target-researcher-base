@@ -5,6 +5,7 @@ import {
   getSetting,
   listResearchers,
   markSyncError,
+  markSyncPending,
   saveScrapedProfile,
   upsertPlaceholderResearcher,
 } from "../db/repository.js";
@@ -37,14 +38,31 @@ export async function addOrSyncResearcherByUrl(
     });
   } catch (err: any) {
     const msg = err?.message || "AKBİS verisi çekilirken bilinmeyen hata oluştu.";
-    await markSyncError(id, msg);
-    await addSyncLog({
-      researcherId: id,
-      triggerType,
-      status: "error",
-      message: msg,
-    });
-    throw err;
+    const isFirewallOrNetworkBlock =
+      /TIMEOUT|ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|HTTP 403|zaman aşımına|güvenlik duvarı/i.test(
+        msg
+      );
+    if (isFirewallOrNetworkBlock) {
+      await markSyncPending(
+        id,
+        "AKBİS yurt dışı erişimi kapalı; yerel Türkiye ajanı bekleniyor."
+      );
+      await addSyncLog({
+        researcherId: id,
+        triggerType,
+        status: "error",
+        message: `Doğrudan çekim engellendi, yerel Türkiye ajanı sırasına alındı: ${msg}`,
+      });
+    } else {
+      await markSyncError(id, msg);
+      await addSyncLog({
+        researcherId: id,
+        triggerType,
+        status: "error",
+        message: msg,
+      });
+      throw err;
+    }
   }
 
   const detail = await getResearcherById(id);
