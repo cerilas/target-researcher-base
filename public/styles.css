@@ -373,6 +373,56 @@ svg {
   min-inline-size: 210px;
 }
 
+.advanced-filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 1.15rem;
+  background: var(--surface-subtle);
+  border-block-end: 1px solid var(--border);
+}
+
+.filter-select-compact {
+  inline-size: auto !important;
+  min-inline-size: 135px;
+  max-inline-size: 215px;
+  min-block-size: 32px !important;
+  padding: 0.25rem 0.55rem !important;
+  font-size: 0.8rem !important;
+  background: var(--surface) !important;
+}
+
+.sort-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  font-weight: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  cursor: pointer;
+}
+
+.sort-btn:hover,
+.sort-btn.is-sorted {
+  color: var(--navy);
+}
+
+.sort-arrow {
+  font-size: 0.7rem;
+  opacity: 0.65;
+}
+
+.sort-btn.is-sorted .sort-arrow {
+  opacity: 1;
+}
+
 .search-box {
   position: relative;
   inline-size: 100%;
@@ -431,26 +481,26 @@ input.search-input:focus {
 
 .data-table th,
 .data-table td {
-  padding: 0.8rem 1.15rem;
+  padding: 0.52rem 0.72rem;
   border-block-end: 1px solid var(--border-subtle);
-  vertical-align: top;
-  font-size: 0.88rem;
+  vertical-align: middle;
+  font-size: 0.84rem;
 }
 
 .data-table thead th {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-muted);
   font-weight: 600;
   white-space: nowrap;
-  padding-block: 0.65rem;
+  padding-block: 0.55rem;
   border-block-end: 1px solid var(--border);
 }
 
 .data-table tbody th {
   font-weight: 600;
-  min-inline-size: 230px;
+  min-inline-size: 210px;
   background: var(--surface);
 }
 
@@ -500,23 +550,57 @@ input.search-input:focus {
 /* Researcher Identity Cell */
 .prof-cell {
   display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
+  align-items: center;
+  gap: 0.6rem;
 }
 
 .avatar {
-  inline-size: 2.5rem;
-  block-size: 2.5rem;
+  inline-size: 2.15rem;
+  block-size: 2.15rem;
   border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--border);
   background: var(--navy-subtle);
   color: var(--navy);
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   display: grid;
   place-items: center;
   flex: none;
+}
+
+.metrics-compact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  max-inline-size: 235px;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.m-pill strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.m-pill--accent {
+  background: var(--navy-subtle);
+  color: var(--navy);
+}
+.m-pill--accent strong {
+  color: var(--navy);
 }
 
 .prof-title {

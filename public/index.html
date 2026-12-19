@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261219-4">
+  <link rel="stylesheet" href="/styles.css?v=20261219-5">
 </head>
 <body>
   <!-- GAUN TargeT Institutional Topbar -->
@@ -182,6 +182,52 @@
           </search>
         </div>
 
+        <!-- Detailed Facet Filters & Sorting Bar -->
+        <div class="advanced-filters-bar" aria-label="Detaylı Filtreler ve Sıralama">
+          <label for="filter-faculty" class="visually-hidden">Fakülte / Birim</label>
+          <select id="filter-faculty" class="filter-select-compact">
+            <option value="all">Tüm Fakülte / Birimler</option>
+          </select>
+
+          <label for="filter-department" class="visually-hidden">Bölüm</label>
+          <select id="filter-department" class="filter-select-compact">
+            <option value="all">Tüm Bölümler</option>
+          </select>
+
+          <label for="filter-title" class="visually-hidden">Akademik Unvan</label>
+          <select id="filter-title" class="filter-select-compact">
+            <option value="all">Tüm Unvanlar</option>
+          </select>
+
+          <label for="filter-extra" class="visually-hidden">Özel Kriter</label>
+          <select id="filter-extra" class="filter-select-compact">
+            <option value="all">Tüm Kriterler</option>
+            <option value="has_patent">Patenti Olanlar</option>
+            <option value="has_project">Projesi Olanlar</option>
+            <option value="has_article">Makalesi Olanlar</option>
+            <option value="has_cv">CV Yüklemiş Olanlar</option>
+          </select>
+
+          <div style="margin-inline-start: auto; display: flex; align-items: center; gap: 0.45rem;">
+            <label for="sort-by" class="hint" style="font-weight: 600;">Sırala:</label>
+            <select id="sort-by" class="filter-select-compact">
+              <option value="updated_desc">Son Güncellenen</option>
+              <option value="name_asc">Ad Soyad (A → Z)</option>
+              <option value="name_desc">Ad Soyad (Z → A)</option>
+              <option value="outputs_desc">Toplam Çıktı (Çok → Az)</option>
+              <option value="articles_desc">Makale Sayısı (Çok → Az)</option>
+              <option value="projects_desc">Proje Sayısı (Çok → Az)</option>
+              <option value="patents_desc">Patent Sayısı (Çok → Az)</option>
+              <option value="proceedings_desc">Bildiri Sayısı (Çok → Az)</option>
+              <option value="theses_desc">Tez Sayısı (Çok → Az)</option>
+            </select>
+
+            <button type="button" id="btn-reset-filters" class="btn btn-secondary btn-sm" hidden>
+              Filtreleri Temizle
+            </button>
+          </div>
+        </div>
+
         <!-- Bulk Selection Bar (appears when checkboxes are selected) -->
         <div class="bulk-bar" id="bulk-action-bar" hidden>
           <div>
@@ -201,11 +247,26 @@
                 <th scope="col" style="width: 36px; padding-inline-end: 0.25rem;">
                   <input type="checkbox" id="select-all-page" class="row-check" aria-label="Bu sayfadakilerin tümünü seç">
                 </th>
-                <th scope="col">Akademisyen</th>
-                <th scope="col">Fakülte / Bölüm</th>
-                <th scope="col">AKBİS Çıktıları</th>
+                <th scope="col">
+                  <button type="button" class="sort-btn" data-sort-col="name">
+                    <span>Akademisyen</span>
+                    <span class="sort-arrow" id="sort-ind-name">↕</span>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" class="sort-btn" data-sort-col="faculty">
+                    <span>Fakülte / Bölüm</span>
+                    <span class="sort-arrow" id="sort-ind-faculty">↕</span>
+                  </button>
+                </th>
+                <th scope="col">
+                  <button type="button" class="sort-btn" data-sort-col="outputs">
+                    <span>AKBİS Çıktıları</span>
+                    <span class="sort-arrow" id="sort-ind-outputs">↕</span>
+                  </button>
+                </th>
                 <th scope="col">Durum</th>
-                <th scope="col">Onaylı Sanayi Danışmanlık Alanları</th>
+                <th scope="col">Sanayi Danışmanlık Alanları</th>
                 <th scope="col">İşlemler</th>
               </tr>
             </thead>
@@ -220,7 +281,14 @@
         <!-- Pagination Bar -->
         <div class="pagination-bar" id="pagination-bar" hidden>
           <div id="pagination-info">0 kayıt</div>
-          <div style="display: flex; align-items: center; gap: 0.45rem;">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;">
+            <label for="page-size-select" class="hint">Sayfa başına:</label>
+            <select id="page-size-select" class="filter-select-compact" style="min-inline-size: 72px;">
+              <option value="25">25</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="250">250</option>
+            </select>
             <button type="button" id="btn-page-prev" class="btn btn-secondary btn-sm">← Önceki</button>
             <span id="pagination-page-label" style="font-weight: 600; color: var(--text);">1 / 1</span>
             <button type="button" id="btn-page-next" class="btn btn-secondary btn-sm">Sonraki →</button>
@@ -498,6 +566,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/assets/admin.js?v=20261219-4"></script>
+  <script type="module" src="/assets/admin.js?v=20261219-5"></script>
 </body>
 </html>

@@ -39,7 +39,7 @@ interface OverviewResponse {
   crawlAll?: CrawlAllState;
 }
 
-const PAGE_SIZE = 50;
+let pageSize = 50;
 let allResearchers: ResearcherSummary[] = [];
 let selectedIds = new Set<number>();
 let currentPage = 1;
@@ -277,16 +277,91 @@ function renderKpis(data: OverviewResponse): void {
   }
 }
 
+function populateFilterOptions(): void {
+  const facultySel = document.getElementById("filter-faculty") as HTMLSelectElement | null;
+  const deptSel = document.getElementById("filter-department") as HTMLSelectElement | null;
+  const titleSel = document.getElementById("filter-title") as HTMLSelectElement | null;
+  if (!facultySel || !deptSel || !titleSel) return;
+
+  const prevFac = facultySel.value || "all";
+  const prevDept = deptSel.value || "all";
+  const prevTitle = titleSel.value || "all";
+
+  const faculties = Array.from(
+    new Set(allResearchers.map((r) => r.faculty).filter((v): v is string => Boolean(v)))
+  ).sort((a, b) => a.localeCompare(b, "tr-TR"));
+
+  facultySel.innerHTML =
+    `<option value="all">Tüm Fakülte / Birimler (${faculties.length})</option>` +
+    faculties.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
+  facultySel.value = faculties.includes(prevFac) ? prevFac : "all";
+
+  const activeFac = facultySel.value;
+  const depts = Array.from(
+    new Set(
+      allResearchers
+        .filter((r) => activeFac === "all" || r.faculty === activeFac)
+        .map((r) => r.department)
+        .filter((v): v is string => Boolean(v))
+    )
+  ).sort((a, b) => a.localeCompare(b, "tr-TR"));
+
+  deptSel.innerHTML =
+    `<option value="all">Tüm Bölümler (${depts.length})</option>` +
+    depts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("");
+  deptSel.value = depts.includes(prevDept) ? prevDept : "all";
+
+  const titles = Array.from(
+    new Set(allResearchers.map((r) => r.title).filter((v): v is string => Boolean(v)))
+  ).sort((a, b) => a.localeCompare(b, "tr-TR"));
+
+  titleSel.innerHTML =
+    `<option value="all">Tüm Unvanlar (${titles.length})</option>` +
+    titles.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+  titleSel.value = titles.includes(prevTitle) ? prevTitle : "all";
+}
+
+function totalOutputsOf(r: ResearcherSummary): number {
+  return (
+    (r.stats.articleCount || 0) +
+    (r.stats.projectCount || 0) +
+    (r.stats.patentCount || 0) +
+    (r.stats.proceedingCount || 0) +
+    (r.stats.bookCount || 0) +
+    (r.stats.thesisCount || 0)
+  );
+}
+
 function getFilteredResearchers(): ResearcherSummary[] {
   const qInput = document.getElementById("search-q") as HTMLInputElement | null;
-  const statusSelect = document.getElementById(
-    "filter-status"
-  ) as HTMLSelectElement | null;
+  const statusSelect = document.getElementById("filter-status") as HTMLSelectElement | null;
+  const facSelect = document.getElementById("filter-faculty") as HTMLSelectElement | null;
+  const deptSelect = document.getElementById("filter-department") as HTMLSelectElement | null;
+  const titleSelect = document.getElementById("filter-title") as HTMLSelectElement | null;
+  const extraSelect = document.getElementById("filter-extra") as HTMLSelectElement | null;
+  const sortSelect = document.getElementById("sort-by") as HTMLSelectElement | null;
 
   const q = (qInput?.value || "").trim().toLocaleLowerCase("tr-TR");
   const st = statusSelect?.value || "all";
+  const fac = facSelect?.value || "all";
+  const dept = deptSelect?.value || "all";
+  const title = titleSelect?.value || "all";
+  const extra = extraSelect?.value || "all";
+  const sortBy = sortSelect?.value || "updated_desc";
 
-  return allResearchers.filter((r) => {
+  const hasActiveFilter =
+    Boolean(q) ||
+    st !== "all" ||
+    fac !== "all" ||
+    dept !== "all" ||
+    title !== "all" ||
+    extra !== "all" ||
+    sortBy !== "updated_desc";
+
+  const resetBtn = document.getElementById("btn-reset-filters");
+  if (resetBtn) resetBtn.hidden = !hasActiveFilter;
+
+  const filtered = allResearchers.filter((r) => {
     if (st === "cv_uploaded") {
       if (r.workflowStatus !== "cv_uploaded" && r.workflowStatus !== "ai_generated") {
         return false;
@@ -294,6 +369,15 @@ function getFilteredResearchers(): ResearcherSummary[] {
     } else if (st !== "all" && r.workflowStatus !== st) {
       return false;
     }
+
+    if (fac !== "all" && r.faculty !== fac) return false;
+    if (dept !== "all" && r.department !== dept) return false;
+    if (title !== "all" && r.title !== title) return false;
+
+    if (extra === "has_patent" && (r.stats.patentCount || 0) <= 0) return false;
+    if (extra === "has_project" && (r.stats.projectCount || 0) <= 0) return false;
+    if (extra === "has_article" && (r.stats.articleCount || 0) <= 0) return false;
+    if (extra === "has_cv" && !r.latestCv) return false;
 
     if (!q) return true;
 
@@ -303,6 +387,7 @@ function getFilteredResearchers(): ResearcherSummary[] {
       r.faculty,
       r.department,
       r.scienceField,
+      r.basicField,
       r.email,
       ...r.keywords,
       ...r.approvedConsultingAreas.map((a) => `${a.title} ${a.targetSectors.join(" ")}`),
@@ -313,6 +398,68 @@ function getFilteredResearchers(): ResearcherSummary[] {
 
     return haystack.includes(q);
   });
+
+  // Sort
+  const sorted = [...filtered];
+  switch (sortBy) {
+    case "name_asc":
+      sorted.sort((a, b) => a.fullName.localeCompare(b.fullName, "tr-TR"));
+      break;
+    case "name_desc":
+      sorted.sort((a, b) => b.fullName.localeCompare(a.fullName, "tr-TR"));
+      break;
+    case "faculty_asc":
+      sorted.sort((a, b) =>
+        (a.faculty || "").localeCompare(b.faculty || "", "tr-TR") ||
+        (a.department || "").localeCompare(b.department || "", "tr-TR")
+      );
+      break;
+    case "outputs_desc":
+      sorted.sort((a, b) => totalOutputsOf(b) - totalOutputsOf(a));
+      break;
+    case "outputs_asc":
+      sorted.sort((a, b) => totalOutputsOf(a) - totalOutputsOf(b));
+      break;
+    case "articles_desc":
+      sorted.sort((a, b) => (b.stats.articleCount || 0) - (a.stats.articleCount || 0));
+      break;
+    case "projects_desc":
+      sorted.sort((a, b) => (b.stats.projectCount || 0) - (a.stats.projectCount || 0));
+      break;
+    case "patents_desc":
+      sorted.sort((a, b) => (b.stats.patentCount || 0) - (a.stats.patentCount || 0));
+      break;
+    case "proceedings_desc":
+      sorted.sort((a, b) => (b.stats.proceedingCount || 0) - (a.stats.proceedingCount || 0));
+      break;
+    case "theses_desc":
+      sorted.sort((a, b) => (b.stats.thesisCount || 0) - (a.stats.thesisCount || 0));
+      break;
+    default:
+      // updated_desc (default order from server)
+      break;
+  }
+
+  // Update header sort indicators
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("button[data-sort-col]")) {
+    const col = btn.dataset.sortCol;
+    const arrow = btn.querySelector(".sort-arrow");
+    const isName = col === "name" && (sortBy === "name_asc" || sortBy === "name_desc");
+    const isFac = col === "faculty" && sortBy === "faculty_asc";
+    const isOut = col === "outputs" && (sortBy === "outputs_desc" || sortBy === "outputs_asc");
+    const active = isName || isFac || isOut;
+    btn.classList.toggle("is-sorted", active);
+    if (arrow) {
+      if (sortBy === "name_asc" && col === "name") arrow.textContent = "↑";
+      else if (sortBy === "name_desc" && col === "name") arrow.textContent = "↓";
+      else if (sortBy === "faculty_asc" && col === "faculty") arrow.textContent = "↑";
+      else if (sortBy === "outputs_desc" && col === "outputs") arrow.textContent = "↓";
+      else if (sortBy === "outputs_asc" && col === "outputs") arrow.textContent = "↑";
+      else arrow.textContent = "↕";
+    }
+  }
+
+  return sorted;
 }
 
 function renderTable(): void {
@@ -321,12 +468,12 @@ function renderTable(): void {
 
   const filtered = getFilteredResearchers();
   const totalFiltered = filtered.length;
-  const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
   if (currentPage > totalPages) currentPage = totalPages;
   if (currentPage < 1) currentPage = 1;
 
-  const startIdx = (currentPage - 1) * PAGE_SIZE;
-  const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+  const startIdx = (currentPage - 1) * pageSize;
+  const pageItems = filtered.slice(startIdx, startIdx + pageSize);
 
   const pagBar = document.getElementById("pagination-bar");
   const pagInfo = document.getElementById("pagination-info");
@@ -334,9 +481,9 @@ function renderTable(): void {
   const prevBtn = document.getElementById("btn-page-prev") as HTMLButtonElement | null;
   const nextBtn = document.getElementById("btn-page-next") as HTMLButtonElement | null;
 
-  if (pagBar) pagBar.hidden = totalFiltered <= PAGE_SIZE;
+  if (pagBar) pagBar.hidden = totalFiltered <= 25 && pageSize >= 50;
   if (pagInfo) {
-    pagInfo.textContent = `${totalFiltered} kayıttan ${startIdx + 1}-${Math.min(startIdx + PAGE_SIZE, totalFiltered)} arası gösteriliyor`;
+    pagInfo.textContent = `${totalFiltered} kayıttan ${startIdx + 1}-${Math.min(startIdx + pageSize, totalFiltered)} arası gösteriliyor`;
   }
   if (pagLabel) pagLabel.textContent = `${currentPage} / ${totalPages}`;
   if (prevBtn) prevBtn.disabled = currentPage <= 1;
@@ -418,13 +565,13 @@ function renderTable(): void {
       const isChecked = selectedIds.has(r.id);
       return `
         <tr>
-          <td style="width: 36px; padding-inline-end: 0.25rem;">
+          <td style="width: 34px; padding-inline-end: 0.15rem;">
             <input type="checkbox" class="row-check" data-select-id="${r.id}" ${isChecked ? "checked" : ""} aria-label="${escapeHtml(r.fullName)} seç">
           </td>
           <th scope="row">
             <div class="prof-cell">
               ${renderAvatar(r)}
-              <div>
+              <div style="min-inline-size: 0;">
                 ${r.title ? `<span class="prof-title">${escapeHtml(r.title)}</span>` : ""}
                 <div class="prof-name">${escapeHtml(r.fullName)}</div>
                 <a href="${escapeHtml(r.akbisUrl)}" target="_blank" rel="noopener" class="prof-link">
@@ -434,35 +581,30 @@ function renderTable(): void {
               </div>
             </div>
           </th>
-          <td>
-            <div style="font-weight: 500; font-size: 0.85rem; color: var(--text);">${escapeHtml(r.faculty || "—")}</div>
-            <div class="hint">${escapeHtml(r.department || "")}</div>
-            ${r.email ? `<div class="hint" style="margin-block-start: 0.2rem;">${escapeHtml(r.email)}</div>` : ""}
+          <td style="max-inline-size: 220px;">
+            <div style="font-weight: 500; font-size: 0.81rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(r.faculty || "")}">${escapeHtml(r.faculty || "—")}</div>
+            <div class="hint" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHtml(r.department || "")}">${escapeHtml(r.department || "")}</div>
+            ${r.email ? `<div class="hint" style="font-size: 0.74rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(r.email)}</div>` : ""}
           </td>
           <td>
-            <div class="metrics-inline">
-              <span class="metric-pair"><strong>${r.stats.articleCount}</strong> Makale</span>
-              <span>·</span>
-              <span class="metric-pair"><strong>${r.stats.projectCount}</strong> Proje</span>
-              <span>·</span>
-              <span class="metric-pair"><strong>${r.stats.patentCount}</strong> Patent</span>
-              <span>·</span>
-              <span class="metric-pair"><strong>${r.stats.proceedingCount}</strong> Bildiri</span>
-              <span>·</span>
-              <span class="metric-pair"><strong>${r.stats.thesisCount}</strong> Tez</span>
+            <div class="metrics-compact">
+              <span class="m-pill" title="Makale"><strong>${r.stats.articleCount}</strong> Mak</span>
+              <span class="m-pill ${r.stats.projectCount > 0 ? "m-pill--accent" : ""}" title="Proje"><strong>${r.stats.projectCount}</strong> Prj</span>
+              <span class="m-pill ${r.stats.patentCount > 0 ? "m-pill--accent" : ""}" title="Patent"><strong>${r.stats.patentCount}</strong> Pat</span>
+              <span class="m-pill" title="Bildiri"><strong>${r.stats.proceedingCount}</strong> Bld</span>
+              <span class="m-pill" title="Tez"><strong>${r.stats.thesisCount}</strong> Tez</span>
             </div>
-            ${syncMeta}
           </td>
           <td>
             ${workflowBadge(r.workflowStatus)}
             ${cvBadge}
-            ${r.approvedAt ? `<div class="hint" style="margin-block-start:0.25rem;">${escapeHtml(formatDateTr(r.approvedAt))}</div>` : ""}
+            ${r.syncStatus === "pending" || r.syncStatus === "syncing" || r.syncStatus === "error" ? syncMeta : ""}
           </td>
           <td>${areasHtml}</td>
           <td>
             <div class="row-actions">
               <button type="button" class="btn btn-soft-primary btn-sm" data-action="invite" data-id="${r.id}">
-                ${r.inviteToken ? "Davet Bağlantısı" : "Davet Oluştur"}
+                ${r.inviteToken ? "Davet" : "Davet Et"}
               </button>
               <button type="button" class="btn btn-secondary btn-sm" data-action="detail" data-id="${r.id}">
                 İncele
@@ -574,6 +716,7 @@ async function loadOverview(): Promise<void> {
     if (!validSet.has(id)) selectedIds.delete(id);
   }
   renderKpis(data);
+  populateFilterOptions();
   renderCrawlBanner(data.crawlAll);
   renderTable();
 
@@ -1261,6 +1404,77 @@ function initEventListeners(): void {
       renderTable();
     });
 
+  document.getElementById("filter-faculty")?.addEventListener("change", () => {
+    populateFilterOptions();
+    currentPage = 1;
+    renderTable();
+  });
+  document.getElementById("filter-department")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderTable();
+  });
+  document.getElementById("filter-title")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderTable();
+  });
+  document.getElementById("filter-extra")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderTable();
+  });
+  document.getElementById("sort-by")?.addEventListener("change", () => {
+    currentPage = 1;
+    renderTable();
+  });
+
+  document.getElementById("btn-reset-filters")?.addEventListener("click", () => {
+    const qInput = document.getElementById("search-q") as HTMLInputElement | null;
+    if (qInput) qInput.value = "";
+    for (const id of [
+      "filter-status",
+      "filter-faculty",
+      "filter-department",
+      "filter-title",
+      "filter-extra",
+    ]) {
+      const sel = document.getElementById(id) as HTMLSelectElement | null;
+      if (sel) sel.value = "all";
+    }
+    const sortSel = document.getElementById("sort-by") as HTMLSelectElement | null;
+    if (sortSel) sortSel.value = "updated_desc";
+    for (const p of document.querySelectorAll<HTMLButtonElement>(
+      "#segmented-filter-group .filter-tab"
+    )) {
+      p.classList.toggle("is-active", p.dataset.statusPill === "all");
+    }
+    populateFilterOptions();
+    currentPage = 1;
+    renderTable();
+  });
+
+  // Sortable Table Column Headers
+  for (const btn of document.querySelectorAll<HTMLButtonElement>("button[data-sort-col]")) {
+    btn.addEventListener("click", () => {
+      const col = btn.dataset.sortCol;
+      const sortSel = document.getElementById("sort-by") as HTMLSelectElement | null;
+      if (!sortSel) return;
+      if (col === "name") {
+        sortSel.value = sortSel.value === "name_asc" ? "name_desc" : "name_asc";
+      } else if (col === "faculty") {
+        sortSel.value = "faculty_asc";
+      } else if (col === "outputs") {
+        sortSel.value = sortSel.value === "outputs_desc" ? "outputs_asc" : "outputs_desc";
+      }
+      currentPage = 1;
+      renderTable();
+    });
+  }
+
+  document.getElementById("page-size-select")?.addEventListener("change", (e) => {
+    pageSize = Number((e.currentTarget as HTMLSelectElement).value) || 50;
+    currentPage = 1;
+    renderTable();
+  });
+
   // Pagination Buttons
   document.getElementById("btn-page-prev")?.addEventListener("click", () => {
     if (currentPage > 1) {
@@ -1322,8 +1536,8 @@ function initEventListeners(): void {
   document.getElementById("select-all-page")?.addEventListener("change", (e) => {
     const checked = (e.currentTarget as HTMLInputElement).checked;
     const filtered = getFilteredResearchers();
-    const startIdx = (currentPage - 1) * PAGE_SIZE;
-    const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageItems = filtered.slice(startIdx, startIdx + pageSize);
     for (const item of pageItems) {
       if (checked) selectedIds.add(item.id);
       else selectedIds.delete(item.id);
