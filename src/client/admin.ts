@@ -1274,21 +1274,36 @@ function initEventListeners(): void {
   });
 
   // Crawl All AKBİS Academicians
-  document.getElementById("btn-crawl-all")?.addEventListener("click", async () => {
+  document.getElementById("btn-crawl-all")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget as HTMLButtonElement;
+    btn.disabled = true;
     crawlDismissed = false;
-    const res = await fetch("/api/admin/crawl-all/start", { method: "POST" });
-    const json = await res.json();
-    if (!res.ok) {
-      showStatus(json.error || "Toplu AKBİS çekimi başlatılamadı.", "error");
-      return;
+    renderCrawlBanner({
+      status: "queued",
+      total: 0,
+      completed: 0,
+      failed: 0,
+      currentName: "",
+      message: "Toplu AKBİS çekimi başlatılıyor...",
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      const res = await fetch("/api/admin/crawl-all/start", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) {
+        showStatus(json.error || "Toplu AKBİS çekimi başlatılamadı.", "error");
+        return;
+      }
+      showStatus(
+        json.mode === "server"
+          ? "Tüm AKBİS akademisyenleri taranmaya başlandı..."
+          : "Toplu AKBİS çekimi başlatıldı; yerel Türkiye ajanınız profilleri sırayla çekiyor...",
+        "info"
+      );
+      await loadOverview();
+    } finally {
+      btn.disabled = false;
     }
-    showStatus(
-      json.mode === "server"
-        ? "Tüm AKBİS akademisyenleri taranmaya başlandı..."
-        : "Toplu AKBİS çekimi başlatıldı; yerel Türkiye ajanınız profilleri sırayla çekiyor...",
-      "info"
-    );
-    await loadOverview();
   });
 
   document.getElementById("btn-cancel-crawl")?.addEventListener("click", async () => {

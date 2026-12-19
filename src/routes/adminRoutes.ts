@@ -436,11 +436,24 @@ adminRouter.get("/crawl-all/status", async (_req: Request, res: Response) => {
 
 adminRouter.post("/crawl-all/start", async (_req: Request, res: Response) => {
   try {
-    // Probe whether this server can reach AKBIS directly
+    const current = await readCrawlState();
+    if (
+      current.status === "queued" ||
+      current.status === "discovering" ||
+      current.status === "running"
+    ) {
+      res.json({ crawlAll: current, mode: "already_running" });
+      return;
+    }
+
+    // Fast 2-second probe to check if this server can reach AKBİS directly
     let directReachable = false;
     try {
-      await fetchAkbisHtml("https://akbis.gaziantep.edu.tr/");
-      directReachable = true;
+      const probe = await fetch("https://akbis.gaziantep.edu.tr/", {
+        method: "HEAD",
+        signal: AbortSignal.timeout(2000),
+      });
+      directReachable = probe.ok;
     } catch {
       directReachable = false;
     }
