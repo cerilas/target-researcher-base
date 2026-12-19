@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import cron from "node-cron";
 import {
+  addSyncLog,
   createOrGetInviteToken,
   deleteResearcher,
   deleteSetting,
@@ -8,8 +9,14 @@ import {
   getResearcherById,
   listRecentSyncLogs,
   listResearchers,
+  saveScrapedProfile,
   setSetting,
+  upsertPlaceholderResearcher,
 } from "../db/repository.js";
+import {
+  normalizeAkbisUrl,
+  parseAkbisHtml,
+} from "../services/akbisScraper.js";
 import {
   addOrSyncResearcherByUrl,
   getSchedulerState,
@@ -156,6 +163,91 @@ adminRouter.post("/researchers", async (req: Request, res: Response) => {
     });
   }
 });
+
+adminRouter.get("/researchers/urls", async (_req: Request, res: Response) => {
+  try {
+    const list = await listResearchers();
+    res.json({
+      researchers: list.map((r) => ({
+        id: r.id,
+        akbisUrl: r.akbisUrl,
+        fullName: r.fullName,
+      })),
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      error: err?.message || "Akademisyen listesi alınamadı.",
+    });
+  }
+});
+
+adminRouter.post(
+  "/researchers/import-html",
+  async (req: Request, res: Response) => {
+    try {
+      const rawUrl = String(req.body?.url || "").trim();
+      const html = String(req.body?.html || "").trim();
+      if (!rawUrl || !html) {
+        res.status(400).json({
+          error: "Lütfen hem AKBİS profil linkini hem de sayfa HTML kaynağını girin.",
+        });
+        return;
+      }
+
+      const { akbisUrl, akbisId } = normalizeAkbisUrl(rawUrl);
+      const profile = parseAkbisHtml(html, akbisUrl);
+      const { id } = await upsertPlaceholderResearcher(akbisUrl, akbisId);
+      await saveScrapedProfile(id, profile);
+      await addSyncLog({
+        researcherId: id,
+        triggerType: "manual",
+        status: "success",
+        message: `${profile.title ? profile.title + " " : ""}${profile.fullName} HTML kaynağından içe aktarıldı.`,
+        itemsSummary: profile.stats,
+      });
+
+      const detail = await getResearcherById(id);
+      res.status(201).json({ researcher: detail });
+    } catch (err: any) {
+      res.status(400).json({
+        error: err?.message || "HTML kaynağı ayrıştırılamadı.",
+      });
+    }
+  }
+);
+
+adminRouter.post(
+  "/researchers/import-profile",
+  async (req: Request, res: Response) => {
+    try {
+      const profile = req.body?.profile;
+      if (!profile || !profile.akbisUrl || !profile.fullName || !profile.data) {
+        res.status(400).json({
+          error: "Geçersiz profil verisi (akbisUrl, fullName ve data zorunludur).",
+        });
+        return;
+      }
+
+      const { akbisUrl, akbisId } = normalizeAkbisUrl(String(profile.akbisUrl));
+      const { id } = await upsertPlaceholderResearcher(akbisUrl, akbisId);
+      await saveScrapedProfile(id, { ...profile, akbisUrl, akbisId: akbisId || "" });
+      await addSyncLog({
+        researcherId: id,
+        triggerType: "manual",
+        status: "success",
+        message: `${profile.title ? profile.title + " " : ""}${profile.fullName} yerel senkronizasyon ile güncellendi.`,
+        itemsSummary: profile.stats,
+      });
+
+      const detail = await getResearcherById(id);
+      res.status(201).json({ researcher: detail });
+    } catch (err: any) {
+      res.status(400).json({
+        error: err?.message || "Profil verisi kaydedilemedi.",
+      });
+    }
+  }
+);
 
 adminRouter.get("/researchers/:id", async (req: Request, res: Response) => {
   try {

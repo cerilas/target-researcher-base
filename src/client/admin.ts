@@ -929,6 +929,73 @@ function initEventListeners(): void {
     .getElementById("btn-open-add-dialog")
     ?.addEventListener("click", openAddDialog);
 
+  // Switch between "Link ile Çek" and "Sayfa Kaynağı (HTML) ile Ekle"
+  const addUrlTab = document.getElementById("add-mode-url-tab");
+  const addHtmlTab = document.getElementById("add-mode-html-tab");
+  const addUrlForm = document.getElementById(
+    "add-researcher-form"
+  ) as HTMLFormElement | null;
+  const addHtmlForm = document.getElementById(
+    "add-html-form"
+  ) as HTMLFormElement | null;
+
+  const switchAddMode = (mode: "url" | "html") => {
+    const isUrl = mode === "url";
+    addUrlTab?.classList.toggle("is-active", isUrl);
+    addHtmlTab?.classList.toggle("is-active", !isUrl);
+    addUrlTab?.setAttribute("aria-selected", isUrl ? "true" : "false");
+    addHtmlTab?.setAttribute("aria-selected", !isUrl ? "true" : "false");
+    if (addUrlForm) addUrlForm.hidden = !isUrl;
+    if (addHtmlForm) addHtmlForm.hidden = isUrl;
+  };
+  addUrlTab?.addEventListener("click", () => switchAddMode("url"));
+  addHtmlTab?.addEventListener("click", () => switchAddMode("html"));
+
+  addHtmlForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const urlInput = document.getElementById(
+      "akbis-html-url"
+    ) as HTMLInputElement;
+    const htmlInput = document.getElementById(
+      "akbis-html-source"
+    ) as HTMLTextAreaElement;
+    const btn = document.getElementById(
+      "btn-add-html-submit"
+    ) as HTMLButtonElement;
+
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "Ayrıştırılıyor...";
+    try {
+      const res = await fetch("/api/admin/researchers/import-html", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: urlInput.value.trim(),
+          html: htmlInput.value,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showStatus(json.error || "HTML ayrıştırılamadı.", "error");
+        return;
+      }
+      urlInput.value = "";
+      htmlInput.value = "";
+      addDialog?.close();
+      showStatus(
+        `${json.researcher?.fullName || "Akademisyen"} HTML kaynağından kaydedildi.`,
+        "success"
+      );
+      await loadOverview();
+    } catch (err: any) {
+      showStatus(err?.message || "Ağ hatası oluştu.", "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  });
+
   // Fill Sample AKBIS URL
   document.getElementById("btn-fill-sample")?.addEventListener("click", () => {
     const textarea = document.getElementById(

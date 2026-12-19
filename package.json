@@ -14,7 +14,8 @@
     "build": "npm run build:client && npm run build:server",
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.client.json --noEmit",
-    "test": "tsx tests/e2e.test.ts"
+    "test": "tsx tests/e2e.test.ts",
+    "local-sync": "tsx scripts/local-sync.ts"
   },
   "dependencies": {
     "@google/genai": "^3.11.1",
