@@ -120,29 +120,103 @@ export function normalizeAkbisUrl(rawInput: string): {
   };
 }
 
-export async function fetchAkbisHtml(akbisUrl: string): Promise<string> {
+let cachedDispatcher: unknown | null | undefined;
+
+async function getProxyDispatcher(): Promise<unknown | null> {
+  if (cachedDispatcher !== undefined) return cachedDispatcher;
+  const proxyUrl = (process.env.AKBIS_PROXY_URL || "").trim();
+  if (!proxyUrl) {
+    cachedDispatcher = null;
+    return null;
+  }
+  const { ProxyAgent } = await import("undici");
+  cachedDispatcher = new ProxyAgent(proxyUrl);
+  return cachedDispatcher;
+}
+
+function describeNetworkError(err: any): string {
+  const code: string =
+    err?.cause?.code || err?.code || (err?.name === "AbortError" ? "TIMEOUT" : "");
+  const viaProxy = Boolean((process.env.AKBIS_PROXY_URL || "").trim());
+  const geoHint = viaProxy
+    ? ""
+    : " Sunucu yurt dışında (ör. Railway) çalışıyorsa üniversite güvenlik duvarı yurt dışı IP'lerini engelliyor olabilir; bu durumda AKBIS_PROXY_URL ile Türkiye çıkışlı bir proxy tanımlayın.";
+
+  switch (code) {
+    case "TIMEOUT":
+    case "UND_ERR_CONNECT_TIMEOUT":
+    case "ETIMEDOUT":
+      return `AKBİS sunucusu zaman aşımına uğradı (${code}).${geoHint}`;
+    case "ECONNREFUSED":
+    case "ECONNRESET":
+    case "UND_ERR_SOCKET":
+    case "EHOSTUNREACH":
+    case "ENETUNREACH":
+      return `AKBİS sunucusuna bağlantı reddedildi/kesildi (${code}).${geoHint}`;
+    case "ENOTFOUND":
+    case "EAI_AGAIN":
+      return `AKBİS alan adı çözümlenemedi (${code}). DNS/ağ bağlantısını kontrol edin.`;
+    default:
+      if (code.startsWith("ERR_TLS") || code.includes("CERT")) {
+        return `AKBİS SSL sertifika doğrulaması başarısız (${code}).`;
+      }
+      return `AKBİS sayfasına ulaşılamadı: ${err?.message || "bilinmeyen ağ hatası"}${code ? ` (${code})` : ""}.${geoHint}`;
+  }
+}
+
+async function fetchOnce(akbisUrl: string): Promise<string> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
+  const timeout = setTimeout(() => controller.abort(), 20_000);
   try {
-    const response = await fetch(akbisUrl, {
+    const dispatcher = await getProxyDispatcher();
+    const init: RequestInit & { dispatcher?: any } = {
       method: "GET",
+      redirect: "follow",
       headers: {
         "User-Agent":
-          "Mozilla/5.0 (compatible; GaziantepTTO-ResearcherSync/1.0; +https://akbis.gaziantep.edu.tr)",
-        Accept: "text/html,application/xhtml+xml",
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8,en;q=0.7",
       },
       signal: controller.signal,
-    });
+    };
+    if (dispatcher) init.dispatcher = dispatcher as any;
+
+    let response: Response;
+    try {
+      response = await fetch(akbisUrl, init as RequestInit);
+    } catch (netErr: any) {
+      throw new Error(describeNetworkError(netErr));
+    }
+
     if (!response.ok) {
       throw new Error(
-        `AKBİS sayfasına ulaşılamadı (HTTP ${response.status} ${response.statusText}).`
+        response.status === 403
+          ? "AKBİS sunucusu isteği reddetti (HTTP 403). Sunucu IP adresi üniversite tarafından engelleniyor olabilir; AKBIS_PROXY_URL ile Türkiye çıkışlı proxy tanımlayın."
+          : `AKBİS sayfasına ulaşılamadı (HTTP ${response.status} ${response.statusText}).`
       );
     }
     return await response.text();
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function fetchAkbisHtml(akbisUrl: string): Promise<string> {
+  let lastErr: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await fetchOnce(akbisUrl);
+    } catch (err) {
+      lastErr = err;
+      console.error(
+        `[AKBİS] ${akbisUrl} çekim denemesi ${attempt}/3 başarısız:`,
+        (err as Error)?.message
+      );
+      if (attempt < 3) await new Promise((r) => setTimeout(r, 800 * attempt));
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error("AKBİS sayfası çekilemedi.");
 }
 
 export function parseAkbisHtml(

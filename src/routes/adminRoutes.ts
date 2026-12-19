@@ -57,6 +57,30 @@ adminRouter.post("/auth/logout", handleAdminLogout);
 
 adminRouter.use(requireAdminAuth);
 
+// Diagnostics: test whether this server can reach AKBİS (useful on Railway)
+adminRouter.get("/diagnostics/akbis", async (_req: Request, res: Response) => {
+  const started = Date.now();
+  const testUrl =
+    "https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik";
+  try {
+    const { fetchAkbisHtml } = await import("../services/akbisScraper.js");
+    const html = await fetchAkbisHtml(testUrl);
+    res.json({
+      ok: true,
+      ms: Date.now() - started,
+      bytes: html.length,
+      proxy: Boolean((process.env.AKBIS_PROXY_URL || "").trim()),
+    });
+  } catch (err: any) {
+    res.status(502).json({
+      ok: false,
+      ms: Date.now() - started,
+      proxy: Boolean((process.env.AKBIS_PROXY_URL || "").trim()),
+      error: err?.message,
+    });
+  }
+});
+
 adminRouter.get("/overview", async (_req: Request, res: Response) => {
   try {
     const [researchers, gemini, recentLogs] = await Promise.all([
