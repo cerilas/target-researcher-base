@@ -875,6 +875,73 @@ select:user-invalid {
   color: var(--text-muted);
 }
 
+/* Crawl Progress Banner */
+.crawl-banner {
+  background: var(--surface);
+  border: 1px solid var(--navy-border);
+  border-inline-start: 4px solid var(--navy);
+  border-radius: var(--radius-md);
+  padding: 0.9rem 1.15rem;
+  margin-block-end: 1.15rem;
+  box-shadow: var(--shadow-xs);
+}
+
+.crawl-banner-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block-end: 0.55rem;
+}
+
+.progress-track {
+  inline-size: 100%;
+  block-size: 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+}
+
+.progress-fill {
+  block-size: 100%;
+  background: var(--navy);
+  transition: width 0.3s ease;
+}
+
+/* Bulk Action Bar & Pagination */
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1.15rem;
+  background: var(--navy-subtle);
+  border-block-end: 1px solid var(--navy-border);
+  font-size: 0.85rem;
+}
+
+.pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1.15rem;
+  border-block-start: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.83rem;
+  color: var(--text-muted);
+}
+
+.row-check {
+  inline-size: 16px;
+  block-size: 16px;
+  cursor: pointer;
+  accent-color: var(--navy);
+}
+
 /* =========================================
    DIALOGS & TABS
    ========================================= */

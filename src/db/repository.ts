@@ -451,6 +451,23 @@ export async function deleteResearcher(id: number): Promise<boolean> {
   return (res.rowCount ?? 0) > 0;
 }
 
+export async function bulkDeleteResearchers(ids: number[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const db = getDb();
+  const placeholders = ids.map((_, idx) => `$${idx + 1}`).join(", ");
+  const res = await db.query(
+    `DELETE FROM researchers WHERE id IN (${placeholders})`,
+    ids
+  );
+  return res.rowCount ?? 0;
+}
+
+export async function deleteAllResearchers(): Promise<number> {
+  const db = getDb();
+  const res = await db.query(`DELETE FROM researchers`);
+  return res.rowCount ?? 0;
+}
+
 export async function createOrGetInviteToken(
   researcherId: number,
   regenerate = false

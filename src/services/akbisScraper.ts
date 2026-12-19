@@ -863,3 +863,40 @@ export async function scrapeAkbisProfile(
   const html = await fetchAkbisHtml(akbisUrl);
   return parseAkbisHtml(html, akbisUrl);
 }
+
+export async function discoverAllAkbisProfileUrls(
+  onUnitProgress?: (done: number, total: number) => void
+): Promise<string[]> {
+  const homeHtml = await fetchAkbisHtml(`${DEFAULT_AKBIS_ORIGIN}/`);
+  const fkdMatches = Array.from(
+    new Set(homeHtml.match(/\?fkd=[^"'&\s<>]+/g) || [])
+  ).sort();
+
+  const profileUrls = new Set<string>();
+  const totalUnits = fkdMatches.length;
+  let doneUnits = 0;
+
+  // Fetch unit pages with concurrency = 5
+  const queue = [...fkdMatches];
+  const workers = Array.from({ length: 5 }, async () => {
+    while (queue.length > 0) {
+      const fkd = queue.shift();
+      if (!fkd) break;
+      try {
+        const unitHtml = await fetchAkbisHtml(`${DEFAULT_AKBIS_ORIGIN}/${fkd}`);
+        const matches = unitHtml.match(/detay\/\?A_ID=[^"'&\s<>]+/g) || [];
+        for (const rel of matches) {
+          profileUrls.add(`${DEFAULT_AKBIS_ORIGIN}/${rel}`);
+        }
+      } catch (err) {
+        console.error(`[AKBİS Discover] Birim okunamadı (${fkd}):`, err);
+      } finally {
+        doneUnits++;
+        onUnitProgress?.(doneUnits, totalUnits);
+      }
+    }
+  });
+
+  await Promise.all(workers);
+  return Array.from(profileUrls);
+}

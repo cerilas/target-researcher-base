@@ -5,11 +5,14 @@ import { Router, type Request, type Response } from "express";
 import cron from "node-cron";
 import {
   addSyncLog,
+  bulkDeleteResearchers,
   createOrGetInviteToken,
+  deleteAllResearchers,
   deleteResearcher,
   deleteSetting,
   getLatestResearcherCvWithData,
   getResearcherById,
+  getSetting,
   listPendingSyncResearchers,
   listRecentSyncLogs,
   listResearchers,
@@ -18,8 +21,11 @@ import {
   upsertPlaceholderResearcher,
 } from "../db/repository.js";
 import {
+  discoverAllAkbisProfileUrls,
+  fetchAkbisHtml,
   normalizeAkbisUrl,
   parseAkbisHtml,
+  scrapeAkbisProfile,
 } from "../services/akbisScraper.js";
 import {
   addOrSyncResearcherByUrl,
@@ -273,12 +279,130 @@ adminRouter.get("/diagnostics/akbis", async (_req: Request, res: Response) => {
   }
 });
 
+export interface CrawlAllState {
+  status: "idle" | "queued" | "discovering" | "running" | "completed" | "cancelled" | "error";
+  total: number;
+  completed: number;
+  failed: number;
+  currentName: string;
+  message: string;
+  updatedAt: string;
+}
+
+const DEFAULT_CRAWL_STATE: CrawlAllState = {
+  status: "idle",
+  total: 0,
+  completed: 0,
+  failed: 0,
+  currentName: "",
+  message: "",
+  updatedAt: new Date(0).toISOString(),
+};
+
+async function readCrawlState(): Promise<CrawlAllState> {
+  const raw = await getSetting("crawl_all_state");
+  if (!raw) return DEFAULT_CRAWL_STATE;
+  try {
+    return { ...DEFAULT_CRAWL_STATE, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_CRAWL_STATE;
+  }
+}
+
+async function writeCrawlState(patch: Partial<CrawlAllState>): Promise<CrawlAllState> {
+  const prev = await readCrawlState();
+  const next: CrawlAllState = {
+    ...prev,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  await setSetting("crawl_all_state", JSON.stringify(next));
+  return next;
+}
+
+let inProcessCrawlCancelled = false;
+
+async function runDirectServerCrawl(): Promise<void> {
+  inProcessCrawlCancelled = false;
+  try {
+    await writeCrawlState({
+      status: "discovering",
+      total: 0,
+      completed: 0,
+      failed: 0,
+      currentName: "",
+      message: "AKBİS fakülte ve birim listesi taranıyor...",
+    });
+
+    const urls = await discoverAllAkbisProfileUrls(async (done, total) => {
+      await writeCrawlState({
+        message: `AKBİS birimleri taranıyor (${done}/${total})...`,
+      });
+    });
+
+    await writeCrawlState({
+      status: "running",
+      total: urls.length,
+      completed: 0,
+      failed: 0,
+      message: `${urls.length} akademisyen bulundu, profiller çekiliyor...`,
+    });
+
+    let completed = 0;
+    let failed = 0;
+    const queue = [...urls];
+
+    const workers = Array.from({ length: 4 }, async () => {
+      while (queue.length > 0 && !inProcessCrawlCancelled) {
+        const u = queue.shift();
+        if (!u) break;
+        let lastName = "";
+        try {
+          const profile = await scrapeAkbisProfile(u);
+          lastName = `${profile.title} ${profile.fullName}`.trim();
+          const { id } = await upsertPlaceholderResearcher(profile.akbisUrl, profile.akbisId);
+          await saveScrapedProfile(id, profile);
+          completed++;
+        } catch {
+          failed++;
+        }
+        if ((completed + failed) % 5 === 0 || queue.length === 0) {
+          await writeCrawlState({
+            completed,
+            failed,
+            currentName: lastName,
+            message: `${completed}/${urls.length} akademisyen çekildi`,
+          });
+        }
+      }
+    });
+
+    await Promise.all(workers);
+
+    await writeCrawlState({
+      status: inProcessCrawlCancelled ? "cancelled" : "completed",
+      completed,
+      failed,
+      currentName: "",
+      message: inProcessCrawlCancelled
+        ? `Durduruldu (${completed}/${urls.length} akademisyen çekildi).`
+        : `Tamamlandı! ${completed} akademisyen çekildi${failed ? `, ${failed} hatalı` : ""}.`,
+    });
+  } catch (err: any) {
+    await writeCrawlState({
+      status: "error",
+      message: err?.message || "Toplu çekim sırasında hata oluştu.",
+    });
+  }
+}
+
 adminRouter.get("/overview", async (_req: Request, res: Response) => {
   try {
-    const [researchers, gemini, recentLogs] = await Promise.all([
+    const [researchers, gemini, recentLogs, crawlAll] = await Promise.all([
       listResearchers(),
       resolveGeminiConfig(),
       listRecentSyncLogs(25),
+      readCrawlState(),
     ]);
 
     res.json({
@@ -292,6 +416,7 @@ adminRouter.get("/overview", async (_req: Request, res: Response) => {
       },
       scheduler: getSchedulerState(),
       recentLogs,
+      crawlAll,
     });
   } catch (err: any) {
     res.status(500).json({
@@ -299,6 +424,127 @@ adminRouter.get("/overview", async (_req: Request, res: Response) => {
     });
   }
 });
+
+adminRouter.get("/crawl-all/status", async (_req: Request, res: Response) => {
+  try {
+    const crawlAll = await readCrawlState();
+    res.json({ crawlAll });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Durum okunamadı." });
+  }
+});
+
+adminRouter.post("/crawl-all/start", async (_req: Request, res: Response) => {
+  try {
+    // Probe whether this server can reach AKBIS directly
+    let directReachable = false;
+    try {
+      await fetchAkbisHtml("https://akbis.gaziantep.edu.tr/");
+      directReachable = true;
+    } catch {
+      directReachable = false;
+    }
+
+    if (directReachable) {
+      const state = await writeCrawlState({
+        status: "discovering",
+        total: 0,
+        completed: 0,
+        failed: 0,
+        currentName: "",
+        message: "AKBİS fakülte ve birim listesi taranıyor...",
+      });
+      runDirectServerCrawl().catch(() => {});
+      res.json({ crawlAll: state, mode: "server" });
+    } else {
+      const state = await writeCrawlState({
+        status: "queued",
+        total: 0,
+        completed: 0,
+        failed: 0,
+        currentName: "",
+        message:
+          "Yerel Türkiye ajanının tüm AKBİS dizinini çekmeye başlaması bekleniyor...",
+      });
+      res.json({ crawlAll: state, mode: "local_agent" });
+    }
+  } catch (err: any) {
+    res.status(500).json({
+      error: err?.message || "Toplu AKBİS çekimi başlatılamadı.",
+    });
+  }
+});
+
+adminRouter.post("/crawl-all/progress", async (req: Request, res: Response) => {
+  try {
+    const current = await readCrawlState();
+    if (current.status === "cancelled" && req.body?.status === "running") {
+      res.json({ crawlAll: current, cancelled: true });
+      return;
+    }
+    const next = await writeCrawlState({
+      status: req.body?.status ?? current.status,
+      total: req.body?.total ?? current.total,
+      completed: req.body?.completed ?? current.completed,
+      failed: req.body?.failed ?? current.failed,
+      currentName: req.body?.currentName ?? current.currentName,
+      message: req.body?.message ?? current.message,
+    });
+    res.json({ crawlAll: next, cancelled: next.status === "cancelled" });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "İlerleme güncellenemedi." });
+  }
+});
+
+adminRouter.post("/crawl-all/cancel", async (_req: Request, res: Response) => {
+  try {
+    inProcessCrawlCancelled = true;
+    const prev = await readCrawlState();
+    const next = await writeCrawlState({
+      status: "cancelled",
+      message: `Durduruldu (${prev.completed}/${prev.total} akademisyen çekildi).`,
+    });
+    res.json({ crawlAll: next });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "İptal edilemedi." });
+  }
+});
+
+adminRouter.post(
+  "/researchers/bulk-delete",
+  async (req: Request, res: Response) => {
+    try {
+      const rawIds = req.body?.ids;
+      if (!Array.isArray(rawIds) || rawIds.length === 0) {
+        res.status(400).json({ error: "Silinecek akademisyen seçilmedi." });
+        return;
+      }
+      const ids = rawIds
+        .map((n: unknown) => Number(n))
+        .filter((n: number) => Number.isInteger(n) && n > 0);
+      const deletedCount = await bulkDeleteResearchers(ids);
+      res.json({ ok: true, deletedCount });
+    } catch (err: any) {
+      res.status(500).json({
+        error: err?.message || "Toplu silme işlemi başarısız oldu.",
+      });
+    }
+  }
+);
+
+adminRouter.post(
+  "/researchers/delete-all",
+  async (_req: Request, res: Response) => {
+    try {
+      const deletedCount = await deleteAllResearchers();
+      res.json({ ok: true, deletedCount });
+    } catch (err: any) {
+      res.status(500).json({
+        error: err?.message || "Tüm kayıtlar silinirken hata oluştu.",
+      });
+    }
+  }
+);
 
 adminRouter.post("/researchers", async (req: Request, res: Response) => {
   try {

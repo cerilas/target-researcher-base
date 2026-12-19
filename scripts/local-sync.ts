@@ -1,5 +1,8 @@
 import "dotenv/config";
-import { scrapeAkbisProfile } from "../src/services/akbisScraper.js";
+import {
+  discoverAllAkbisProfileUrls,
+  scrapeAkbisProfile,
+} from "../src/services/akbisScraper.js";
 
 function parseArgs(argv: string[]): {
   remoteUrl: string;
@@ -116,6 +119,109 @@ async function scrapeAndPushOne(
   console.log("  -> Canlı PostgreSQL veritabanına kaydedildi!");
 }
 
+async function handleQueuedCrawlAll(
+  remoteUrl: string,
+  authHeaders: Record<string, string>
+): Promise<void> {
+  const postProgress = async (payload: Record<string, unknown>) => {
+    const res = await fetch(`${remoteUrl}/api/admin/crawl-all/progress`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { cancelled: false };
+    return (await res.json()) as { cancelled?: boolean };
+  };
+
+  console.log("[Local Agent] Tüm AKBİS dizinini çekme görevi alındı!");
+  await postProgress({
+    status: "discovering",
+    total: 0,
+    completed: 0,
+    failed: 0,
+    currentName: "",
+    message: "AKBİS fakülte ve birim sayfaları taranıyor...",
+  });
+
+  const urls = await discoverAllAkbisProfileUrls(async (done, total) => {
+    if (done % 5 === 0 || done === total) {
+      await postProgress({
+        status: "discovering",
+        message: `Fakülte/birim listesi taranıyor (${done}/${total})...`,
+      });
+    }
+  });
+
+  console.log(`[Local Agent] Toplam ${urls.length} akademisyen bulundu!`);
+  await postProgress({
+    status: "running",
+    total: urls.length,
+    completed: 0,
+    failed: 0,
+    message: `${urls.length} akademisyen bulundu, profiller çekiliyor...`,
+  });
+
+  let completed = 0;
+  let failed = 0;
+  let cancelled = false;
+  const queue = [...urls];
+
+  const workers = Array.from({ length: 4 }, async () => {
+    while (queue.length > 0 && !cancelled) {
+      const url = queue.shift();
+      if (!url) break;
+      let currentName = "";
+      try {
+        const profile = await scrapeAkbisProfile(url);
+        currentName = `${profile.title} ${profile.fullName}`.trim();
+        const pushRes = await fetch(
+          `${remoteUrl}/api/admin/researchers/import-profile`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...authHeaders },
+            body: JSON.stringify({ profile }),
+          }
+        );
+        if (!pushRes.ok) throw new Error(`HTTP ${pushRes.status}`);
+        completed++;
+      } catch (err: any) {
+        failed++;
+        console.error(`  -> HATA (${url}): ${err?.message || err}`);
+      }
+
+      if ((completed + failed) % 5 === 0 || queue.length === 0) {
+        const resp = await postProgress({
+          status: "running",
+          total: urls.length,
+          completed,
+          failed,
+          currentName,
+          message: `${completed} / ${urls.length} akademisyen çekildi`,
+        });
+        if (resp?.cancelled) {
+          cancelled = true;
+        }
+      }
+    }
+  });
+
+  await Promise.all(workers);
+
+  if (!cancelled) {
+    await postProgress({
+      status: "completed",
+      total: urls.length,
+      completed,
+      failed,
+      currentName: "",
+      message: `Tamamlandı! ${completed} akademisyen çekildi${failed ? `, ${failed} hatalı` : ""}.`,
+    });
+  }
+  console.log(
+    `[Local Agent] Toplu çekim bitti: ${completed}/${urls.length} başarılı, ${failed} hatalı.`
+  );
+}
+
 async function runWatchLoop(remoteUrl: string, password: string) {
   let cookie = "";
   let lastFullSyncAt = 0;
@@ -143,6 +249,20 @@ async function runWatchLoop(remoteUrl: string, password: string) {
       if (pendingRes.status === 401) {
         cookie = "";
         continue;
+      }
+
+      // Check if a "Tüm AKBİS'i Çek" job is queued
+      const crawlRes = await fetch(`${remoteUrl}/api/admin/crawl-all/status`, {
+        headers: authHeaders,
+      });
+      if (crawlRes.ok) {
+        const crawlJson = (await crawlRes.json()) as {
+          crawlAll?: { status: string };
+        };
+        if (crawlJson.crawlAll?.status === "queued") {
+          await handleQueuedCrawlAll(remoteUrl, authHeaders);
+          lastFullSyncAt = Date.now();
+        }
       }
 
       if (pendingRes.ok) {

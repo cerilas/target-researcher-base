@@ -5,6 +5,23 @@ import type {
   WorkflowStatus,
 } from "../shared/types.js";
 
+interface CrawlAllState {
+  status:
+    | "idle"
+    | "queued"
+    | "discovering"
+    | "running"
+    | "completed"
+    | "cancelled"
+    | "error";
+  total: number;
+  completed: number;
+  failed: number;
+  currentName: string;
+  message: string;
+  updatedAt: string;
+}
+
 interface OverviewResponse {
   researchers: ResearcherSummary[];
   gemini: {
@@ -19,13 +36,22 @@ interface OverviewResponse {
     active: boolean;
     isBulkSyncRunning: boolean;
   };
+  crawlAll?: CrawlAllState;
 }
 
+const PAGE_SIZE = 50;
 let allResearchers: ResearcherSummary[] = [];
+let selectedIds = new Set<number>();
+let currentPage = 1;
 let activeInviteResearcherId: number | null = null;
-let pendingDeleteResearcher: ResearcherSummary | null = null;
+let pendingDeleteAction:
+  | { type: "single"; researcher: ResearcherSummary }
+  | { type: "bulk"; ids: number[] }
+  | { type: "all"; count: number }
+  | null = null;
 let toastTimer: number | undefined;
 let pendingPollTimer: number | undefined;
+let crawlDismissed = false;
 
 function escapeHtml(raw: unknown): string {
   return String(raw ?? "")
@@ -294,13 +320,48 @@ function renderTable(): void {
   if (!tbody) return;
 
   const filtered = getFilteredResearchers();
+  const totalFiltered = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * PAGE_SIZE;
+  const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+  const pagBar = document.getElementById("pagination-bar");
+  const pagInfo = document.getElementById("pagination-info");
+  const pagLabel = document.getElementById("pagination-page-label");
+  const prevBtn = document.getElementById("btn-page-prev") as HTMLButtonElement | null;
+  const nextBtn = document.getElementById("btn-page-next") as HTMLButtonElement | null;
+
+  if (pagBar) pagBar.hidden = totalFiltered <= PAGE_SIZE;
+  if (pagInfo) {
+    pagInfo.textContent = `${totalFiltered} kayıttan ${startIdx + 1}-${Math.min(startIdx + PAGE_SIZE, totalFiltered)} arası gösteriliyor`;
+  }
+  if (pagLabel) pagLabel.textContent = `${currentPage} / ${totalPages}`;
+  if (prevBtn) prevBtn.disabled = currentPage <= 1;
+  if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+
+  // Update bulk selection bar & header checkbox
+  const bulkBar = document.getElementById("bulk-action-bar");
+  const bulkCnt = document.getElementById("bulk-selected-count");
+  if (bulkBar && bulkCnt) {
+    bulkBar.hidden = selectedIds.size === 0;
+    bulkCnt.textContent = String(selectedIds.size);
+  }
+  const selectAllPage = document.getElementById("select-all-page") as HTMLInputElement | null;
+  if (selectAllPage) {
+    const allPageSelected =
+      pageItems.length > 0 && pageItems.every((item) => selectedIds.has(item.id));
+    selectAllPage.checked = allPageSelected;
+  }
 
   if (allResearchers.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" class="empty-state">
+        <td colspan="7" class="empty-state">
           <strong style="color: var(--text); font-size: 0.95rem; display: block;">Kayıtlı akademisyen bulunmuyor</strong>
-          <div style="margin-block: 0.3rem 1rem; font-size: 0.85rem;">AKBİS profil adresi ekleyerek yayın, proje ve patent kayıtlarını içeri aktarabilirsiniz.</div>
+          <div style="margin-block: 0.3rem 1rem; font-size: 0.85rem;">AKBİS profil adresi ekleyebilir veya üst menüden "Tüm AKBİS'i Çek" ile tüm üniversiteyi içeri aktarabilirsiniz.</div>
           <button type="button" class="btn btn-primary btn-sm" data-open-add="true">
             + Akademisyen Ekle
           </button>
@@ -313,13 +374,13 @@ function renderTable(): void {
   if (filtered.length === 0) {
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" class="empty-state">Arama veya filtre kriterlerine uygun akademisyen bulunamadı.</td>
+        <td colspan="7" class="empty-state">Arama veya filtre kriterlerine uygun akademisyen bulunamadı.</td>
       </tr>
     `;
     return;
   }
 
-  tbody.innerHTML = filtered
+  tbody.innerHTML = pageItems
     .map((r) => {
       const areasHtml =
         r.approvedConsultingAreas.length > 0
@@ -354,8 +415,12 @@ function renderTable(): void {
            </div>`
         : "";
 
+      const isChecked = selectedIds.has(r.id);
       return `
         <tr>
+          <td style="width: 36px; padding-inline-end: 0.25rem;">
+            <input type="checkbox" class="row-check" data-select-id="${r.id}" ${isChecked ? "checked" : ""} aria-label="${escapeHtml(r.fullName)} seç">
+          </td>
           <th scope="row">
             <div class="prof-cell">
               ${renderAvatar(r)}
@@ -416,6 +481,61 @@ function renderTable(): void {
     .join("");
 }
 
+function renderCrawlBanner(crawl?: CrawlAllState): void {
+  const banner = document.getElementById("crawl-progress-banner");
+  const titleEl = document.getElementById("crawl-progress-title");
+  const msgEl = document.getElementById("crawl-progress-msg");
+  const pctEl = document.getElementById("crawl-progress-pct");
+  const fillEl = document.getElementById("crawl-progress-fill");
+  const cancelBtn = document.getElementById("btn-cancel-crawl");
+  const dismissBtn = document.getElementById("btn-dismiss-crawl");
+  if (!banner) return;
+
+  if (!crawl || crawl.status === "idle" || (crawlDismissed && crawl.status !== "queued" && crawl.status !== "discovering" && crawl.status !== "running")) {
+    banner.hidden = true;
+    return;
+  }
+
+  const isActive =
+    crawl.status === "queued" ||
+    crawl.status === "discovering" ||
+    crawl.status === "running";
+
+  banner.hidden = false;
+  if (cancelBtn) cancelBtn.hidden = !isActive;
+  if (dismissBtn) dismissBtn.hidden = isActive;
+
+  const pct =
+    crawl.total > 0
+      ? Math.min(100, Math.round(((crawl.completed + crawl.failed) / crawl.total) * 100))
+      : crawl.status === "completed"
+        ? 100
+        : 5;
+
+  if (titleEl) {
+    titleEl.textContent =
+      crawl.status === "queued"
+        ? "AKBİS Toplu Çekim Sıraya Alındı"
+        : crawl.status === "discovering"
+          ? "AKBİS Fakülte ve Birimler Taranıyor..."
+          : crawl.status === "running"
+            ? `AKBİS Toplu Çekim Devam Ediyor (${crawl.completed} / ${crawl.total})`
+            : crawl.status === "completed"
+              ? "AKBİS Toplu Çekim Tamamlandı"
+              : crawl.status === "cancelled"
+                ? "AKBİS Toplu Çekim Durduruldu"
+                : "AKBİS Toplu Çekim Hatası";
+  }
+
+  if (msgEl) {
+    msgEl.textContent = crawl.currentName
+      ? `${crawl.message} — Son: ${crawl.currentName}`
+      : crawl.message;
+  }
+  if (pctEl) pctEl.textContent = `${pct}%`;
+  if (fillEl) fillEl.style.width = `${pct}%`;
+}
+
 async function loadOverview(): Promise<void> {
   const authRes = await fetch("/api/admin/auth/status");
   const authJson = await authRes.json();
@@ -448,8 +568,20 @@ async function loadOverview(): Promise<void> {
   }
   const data = (await res.json()) as OverviewResponse;
   allResearchers = data.researchers;
+  // Prune any selected IDs that no longer exist
+  const validSet = new Set(allResearchers.map((r) => r.id));
+  for (const id of Array.from(selectedIds)) {
+    if (!validSet.has(id)) selectedIds.delete(id);
+  }
   renderKpis(data);
+  renderCrawlBanner(data.crawlAll);
   renderTable();
+
+  const isCrawling =
+    data.crawlAll &&
+    (data.crawlAll.status === "queued" ||
+      data.crawlAll.status === "discovering" ||
+      data.crawlAll.status === "running");
 
   const hasPending = allResearchers.some(
     (r) => r.syncStatus === "pending" || r.syncStatus === "syncing"
@@ -458,10 +590,10 @@ async function loadOverview(): Promise<void> {
     window.clearTimeout(pendingPollTimer);
     pendingPollTimer = undefined;
   }
-  if (hasPending) {
+  if (hasPending || isCrawling) {
     pendingPollTimer = window.setTimeout(() => {
       loadOverview().catch(() => {});
-    }, 5000);
+    }, isCrawling ? 3000 : 5000);
   }
 }
 
@@ -1098,9 +1230,11 @@ function initEventListeners(): void {
     renderTable();
   });
   document.getElementById("search-q")?.addEventListener("input", () => {
+    currentPage = 1;
     renderTable();
   });
   document.getElementById("filter-status")?.addEventListener("change", () => {
+    currentPage = 1;
     renderTable();
   });
 
@@ -1123,8 +1257,98 @@ function initEventListeners(): void {
       )) {
         p.classList.toggle("is-active", p === pill);
       }
+      currentPage = 1;
       renderTable();
     });
+
+  // Pagination Buttons
+  document.getElementById("btn-page-prev")?.addEventListener("click", () => {
+    if (currentPage > 1) {
+      currentPage--;
+      renderTable();
+    }
+  });
+  document.getElementById("btn-page-next")?.addEventListener("click", () => {
+    currentPage++;
+    renderTable();
+  });
+
+  // Crawl All AKBİS Academicians
+  document.getElementById("btn-crawl-all")?.addEventListener("click", async () => {
+    crawlDismissed = false;
+    const res = await fetch("/api/admin/crawl-all/start", { method: "POST" });
+    const json = await res.json();
+    if (!res.ok) {
+      showStatus(json.error || "Toplu AKBİS çekimi başlatılamadı.", "error");
+      return;
+    }
+    showStatus(
+      json.mode === "server"
+        ? "Tüm AKBİS akademisyenleri taranmaya başlandı..."
+        : "Toplu AKBİS çekimi başlatıldı; yerel Türkiye ajanınız profilleri sırayla çekiyor...",
+      "info"
+    );
+    await loadOverview();
+  });
+
+  document.getElementById("btn-cancel-crawl")?.addEventListener("click", async () => {
+    await fetch("/api/admin/crawl-all/cancel", { method: "POST" });
+    showStatus("Toplu AKBİS çekimi durduruldu.", "info");
+    await loadOverview();
+  });
+
+  document.getElementById("btn-dismiss-crawl")?.addEventListener("click", () => {
+    crawlDismissed = true;
+    const banner = document.getElementById("crawl-progress-banner");
+    if (banner) banner.hidden = true;
+  });
+
+  // Bulk Selection Checkboxes & Bulk Delete
+  document.getElementById("select-all-page")?.addEventListener("change", (e) => {
+    const checked = (e.currentTarget as HTMLInputElement).checked;
+    const filtered = getFilteredResearchers();
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+    for (const item of pageItems) {
+      if (checked) selectedIds.add(item.id);
+      else selectedIds.delete(item.id);
+    }
+    renderTable();
+  });
+
+  document.getElementById("btn-bulk-clear-sel")?.addEventListener("click", () => {
+    selectedIds.clear();
+    renderTable();
+  });
+
+  document.getElementById("btn-bulk-delete")?.addEventListener("click", () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    pendingDeleteAction = { type: "bulk", ids };
+    const txt = document.getElementById("delete-dialog-text");
+    if (txt) {
+      txt.textContent = `Seçili ${ids.length} akademisyen kaydını ve ilişkili tüm AKBİS / CV verilerini kalıcı olarak silmek istediğinize emin misiniz?`;
+    }
+    const delDlg = document.getElementById("delete-dialog") as HTMLDialogElement | null;
+    if (delDlg) {
+      delDlg.returnValue = "";
+      delDlg.showModal();
+    }
+  });
+
+  document.getElementById("btn-delete-all")?.addEventListener("click", () => {
+    if (allResearchers.length === 0) return;
+    pendingDeleteAction = { type: "all", count: allResearchers.length };
+    const txt = document.getElementById("delete-dialog-text");
+    if (txt) {
+      txt.textContent = `DİKKAT: Kayıtlı TÜM ${allResearchers.length} akademisyeni ve ilişkili tüm verileri kalıcı olarak silmek istediğinize emin misiniz?`;
+    }
+    const delDlg = document.getElementById("delete-dialog") as HTMLDialogElement | null;
+    if (delDlg) {
+      delDlg.returnValue = "";
+      delDlg.showModal();
+    }
+  });
 
   // Sync All
   document.getElementById("btn-sync-all")?.addEventListener("click", async (e) => {
@@ -1150,7 +1374,21 @@ function initEventListeners(): void {
     }
   });
 
-  // Row Actions Delegation
+  // Row Selection & Actions Delegation
+  document
+    .getElementById("researchers-tbody")
+    ?.addEventListener("change", (e) => {
+      const chk = (e.target as HTMLElement).closest<HTMLInputElement>(
+        "input[data-select-id]"
+      );
+      if (!chk) return;
+      const id = Number(chk.dataset.selectId);
+      if (!id) return;
+      if (chk.checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+      renderTable();
+    });
+
   document
     .getElementById("researchers-tbody")
     ?.addEventListener("click", async (e) => {
@@ -1192,7 +1430,7 @@ function initEventListeners(): void {
       } else if (action === "delete") {
         const r = allResearchers.find((item) => item.id === id);
         if (!r) return;
-        pendingDeleteResearcher = r;
+        pendingDeleteAction = { type: "single", researcher: r };
         const txt = document.getElementById("delete-dialog-text");
         if (txt) {
           txt.textContent = `${r.title ? r.title + " " : ""}${r.fullName} kaydını ve ilişkili tüm AKBİS / CV verilerini kalıcı olarak silmek istediğinize emin misiniz?`;
@@ -1214,19 +1452,48 @@ function initEventListeners(): void {
   delDlg?.addEventListener("close", async () => {
     const choice = delDlg.returnValue;
     delDlg.returnValue = "";
-    const target = pendingDeleteResearcher;
-    pendingDeleteResearcher = null;
+    const act = pendingDeleteAction;
+    pendingDeleteAction = null;
 
-    if (choice === "delete" && target) {
-      const res = await fetch(`/api/admin/researchers/${target.id}`, {
+    if (choice !== "delete" || !act) return;
+
+    if (act.type === "single") {
+      const res = await fetch(`/api/admin/researchers/${act.researcher.id}`, {
         method: "DELETE",
       });
       if (res.ok) {
-        showStatus(`${target.fullName} kaydı silindi.`, "success");
+        selectedIds.delete(act.researcher.id);
+        showStatus(`${act.researcher.fullName} kaydı silindi.`, "success");
         await loadOverview();
       } else {
         const err = await res.json().catch(() => ({}));
         showStatus(err.error || "Silme işlemi başarısız.", "error");
+      }
+    } else if (act.type === "bulk") {
+      const res = await fetch("/api/admin/researchers/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: act.ids }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        for (const id of act.ids) selectedIds.delete(id);
+        showStatus(`${json.deletedCount ?? act.ids.length} akademisyen silindi.`, "success");
+        await loadOverview();
+      } else {
+        showStatus(json.error || "Toplu silme başarısız.", "error");
+      }
+    } else if (act.type === "all") {
+      const res = await fetch("/api/admin/researchers/delete-all", {
+        method: "POST",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) {
+        selectedIds.clear();
+        showStatus(`Tüm liste temizlendi (${json.deletedCount ?? act.count} kayıt silindi).`, "success");
+        await loadOverview();
+      } else {
+        showStatus(json.error || "Tümünü silme başarısız.", "error");
       }
     }
   });

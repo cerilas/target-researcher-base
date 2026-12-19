@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261219-2">
+  <link rel="stylesheet" href="/styles.css?v=20261219-4">
 </head>
 <body>
   <!-- GAUN TargeT Institutional Topbar -->
@@ -29,6 +29,11 @@
       </a>
 
       <div class="topbar-actions" id="topbar-actions-group">
+        <button type="button" id="btn-crawl-all" class="btn btn-soft-primary btn-sm">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span>Tüm AKBİS'i Çek</span>
+        </button>
+
         <button type="button" id="btn-sync-all" class="btn btn-secondary btn-sm">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
           <span>Senkronize Et</span>
@@ -105,6 +110,24 @@
         </div>
       </section>
 
+      <!-- Live Crawl-All Progress Banner -->
+      <section class="crawl-banner" id="crawl-progress-banner" hidden aria-live="polite">
+        <div class="crawl-banner-top">
+          <div>
+            <strong id="crawl-progress-title" style="font-size: 0.92rem; color: var(--navy);">AKBİS Toplu Çekim</strong>
+            <div id="crawl-progress-msg" class="hint" style="margin-block-start: 0.1rem;"></div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span id="crawl-progress-pct" class="badge badge-navy" style="font-variant-numeric: tabular-nums;">0%</span>
+            <button type="button" id="btn-cancel-crawl" class="btn btn-danger btn-sm">Durdur</button>
+            <button type="button" id="btn-dismiss-crawl" class="btn btn-secondary btn-sm" hidden>Kapat</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="crawl-progress-fill" style="width: 0%;"></div>
+        </div>
+      </section>
+
       <!-- Main Directory Panel -->
       <section class="directory-panel" aria-label="Akademisyen Listesi">
         <div class="directory-toolbar">
@@ -159,10 +182,25 @@
           </search>
         </div>
 
+        <!-- Bulk Selection Bar (appears when checkboxes are selected) -->
+        <div class="bulk-bar" id="bulk-action-bar" hidden>
+          <div>
+            <strong id="bulk-selected-count" style="color: var(--navy);">0</strong> akademisyen seçildi
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+            <button type="button" id="btn-bulk-clear-sel" class="btn btn-secondary btn-sm">Seçimi Kaldır</button>
+            <button type="button" id="btn-bulk-delete" class="btn btn-danger btn-sm">Seçilenleri Sil</button>
+            <button type="button" id="btn-delete-all" class="btn btn-danger btn-sm">Tüm Listeyi Temizle</button>
+          </div>
+        </div>
+
         <div tabindex="0" role="region" aria-label="Akademisyen Tablosu" class="table-wrapper">
           <table class="data-table">
             <thead>
               <tr>
+                <th scope="col" style="width: 36px; padding-inline-end: 0.25rem;">
+                  <input type="checkbox" id="select-all-page" class="row-check" aria-label="Bu sayfadakilerin tümünü seç">
+                </th>
                 <th scope="col">Akademisyen</th>
                 <th scope="col">Fakülte / Bölüm</th>
                 <th scope="col">AKBİS Çıktıları</th>
@@ -173,10 +211,20 @@
             </thead>
             <tbody id="researchers-tbody">
               <tr>
-                <td colspan="6" class="empty-state">Yükleniyor...</td>
+                <td colspan="7" class="empty-state">Yükleniyor...</td>
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <!-- Pagination Bar -->
+        <div class="pagination-bar" id="pagination-bar" hidden>
+          <div id="pagination-info">0 kayıt</div>
+          <div style="display: flex; align-items: center; gap: 0.45rem;">
+            <button type="button" id="btn-page-prev" class="btn btn-secondary btn-sm">← Önceki</button>
+            <span id="pagination-page-label" style="font-weight: 600; color: var(--text);">1 / 1</span>
+            <button type="button" id="btn-page-next" class="btn btn-secondary btn-sm">Sonraki →</button>
+          </div>
         </div>
       </section>
     </div>
@@ -450,6 +498,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/assets/admin.js?v=20261219-3"></script>
+  <script type="module" src="/assets/admin.js?v=20261219-4"></script>
 </body>
 </html>
