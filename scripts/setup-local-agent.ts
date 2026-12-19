@@ -51,8 +51,26 @@ if (password) {
 }
 fs.writeFileSync(envPath, envContent, "utf-8");
 
-const tsxBin = path.join(projectDir, "node_modules", ".bin", "tsx");
-const scriptPath = path.join(projectDir, "scripts", "local-sync.ts");
+// Bundle local-sync into ~/.gaun-target-agent/ outside macOS TCC-protected ~/Downloads
+const agentDir = path.join(os.homedir(), ".gaun-target-agent");
+fs.mkdirSync(agentDir, { recursive: true });
+const bundledScript = path.join(agentDir, "local-agent.cjs");
+const esbuildBin = path.join(projectDir, "node_modules", ".bin", "esbuild");
+const sourceScript = path.join(projectDir, "scripts", "local-sync.ts");
+
+execFileSync(
+  esbuildBin,
+  [
+    sourceScript,
+    "--bundle",
+    "--platform=node",
+    "--format=cjs",
+    "--target=node20",
+    `--outfile=${bundledScript}`,
+  ],
+  { stdio: "inherit" }
+);
+
 const logDir = path.join(os.homedir(), "Library", "Logs");
 fs.mkdirSync(logDir, { recursive: true });
 const outLog = path.join(logDir, "gaun-target-local-agent.log");
@@ -63,6 +81,18 @@ if (process.platform === "darwin") {
   fs.mkdirSync(plistDir, { recursive: true });
   const plistPath = path.join(plistDir, `${label}.plist`);
 
+  const envVars: Record<string, string> = {
+    PATH: `${path.dirname(process.execPath)}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin`,
+    REMOTE_PANEL_URL: remoteUrl,
+  };
+  if (password) {
+    envVars.REMOTE_ADMIN_PASSWORD = password;
+  }
+
+  const envXml = Object.entries(envVars)
+    .map(([k, v]) => `    <key>${k}</key>\n    <string>${v}</string>`)
+    .join("\n");
+
   const plistXml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -70,17 +100,16 @@ if (process.platform === "darwin") {
   <key>Label</key>
   <string>${label}</string>
   <key>WorkingDirectory</key>
-  <string>${projectDir}</string>
+  <string>${agentDir}</string>
   <key>ProgramArguments</key>
   <array>
-    <string>${tsxBin}</string>
-    <string>${scriptPath}</string>
+    <string>${process.execPath}</string>
+    <string>${bundledScript}</string>
     <string>--watch</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key>
-    <string>${path.dirname(process.execPath)}:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+${envXml}
   </dict>
   <key>RunAtLoad</key>
   <true/>
@@ -95,28 +124,26 @@ if (process.platform === "darwin") {
 `;
   fs.writeFileSync(plistPath, plistXml, "utf-8");
 
+  // Clear old log before reloading
+  fs.writeFileSync(outLog, "", "utf-8");
+
   try {
     execFileSync("launchctl", ["unload", plistPath], { stdio: "ignore" });
   } catch {
-    // ignore if not previously loaded
+    // ignore
   }
   execFileSync("launchctl", ["load", "-w", plistPath], { stdio: "inherit" });
 
   console.log(`
 ✅ Tam otomatik Türkiye AKBİS Arka Plan Ajanı kuruldu ve başlatıldı!
 - Hedef Canlı Panel : ${remoteUrl}
+- Ajan Dosyası      : ${bundledScript}
 - MacOS Servis      : ${plistPath}
 - Log Dosyası       : ${outLog}
-
-Artık terminalde hiçbir komut çalıştırmanıza gerek yok:
-1. Canlı web panelinizden (+ Akademisyen Ekle) herhangi bir AKBİS linkini ekleyin.
-2. Mac'iniz arka planda 8 saniyede bir kontrol edip linki otomatik çekecek ve canlı panelinizi güncelleyecektir.
-3. Bilgisayarınızı yeniden başlatsanız bile servis otomatik çalışmaya devam eder.
 `);
 } else {
   console.log(`
-.env güncellendi (REMOTE_PANEL_URL=${remoteUrl}).
-Arka plan ajanını başlatmak için şu komutu çalıştırın:
-  npm run local-agent
+Ajan derlendi (${bundledScript}). Başlatmak için:
+  REMOTE_PANEL_URL=${remoteUrl} node ${bundledScript} --watch
 `);
 }
