@@ -115,13 +115,13 @@ function workflowBadge(status: WorkflowStatus): string {
     case "approved":
       return `<span class="badge badge-green"><span class="badge-dot" aria-hidden="true"></span>Onaylandı</span>`;
     case "ai_generated":
-      return `<span class="badge badge-amber"><span class="badge-dot" aria-hidden="true"></span>Top 5 Hazır</span>`;
+      return `<span class="badge badge-amber"><span class="badge-dot" aria-hidden="true"></span>Onay Bekliyor</span>`;
     case "cv_uploaded":
       return `<span class="badge badge-amber"><span class="badge-dot" aria-hidden="true"></span>CV Yüklendi</span>`;
     case "invited":
-      return `<span class="badge badge-indigo"><span class="badge-dot" aria-hidden="true"></span>Davet Gönderildi</span>`;
+      return `<span class="badge badge-navy"><span class="badge-dot" aria-hidden="true"></span>Davet İletildi</span>`;
     default:
-      return `<span class="badge badge-neutral"><span class="badge-dot" aria-hidden="true"></span>AKBİS Çekildi</span>`;
+      return `<span class="badge badge-neutral"><span class="badge-dot" aria-hidden="true"></span>Profil Çekildi</span>`;
   }
 }
 
@@ -192,28 +192,28 @@ function renderKpis(data: OverviewResponse): void {
   if (totalEl) totalEl.textContent = String(total);
   if (syncInfoEl) {
     syncInfoEl.textContent = data.scheduler.active
-      ? `Otomatik çekim aktif (${data.scheduler.cronExpression})`
-      : "Otomatik çekim devre dışı";
+      ? "Periyodik AKBİS senkronizasyonu aktif"
+      : "Periyodik senkronizasyon kapalı";
   }
   if (outputsEl) {
     outputsEl.textContent = String(articles + projects + patents + proceedings);
   }
   if (outputsDetailEl) {
-    outputsDetailEl.textContent = `${articles} Makale • ${projects} Proje • ${patents} Patent • ${proceedings} Bildiri`;
+    outputsDetailEl.textContent = `${articles} Makale · ${projects} Proje · ${patents} Patent · ${proceedings} Bildiri`;
   }
   if (invitedEl) invitedEl.textContent = String(invited);
-  if (cvCountEl) cvCountEl.textContent = `${cvUploaded} akademisyen güncel CV yükledi`;
+  if (cvCountEl) cvCountEl.textContent = `${cvUploaded} güncel özgeçmiş yüklendi`;
   if (approvedEl) approvedEl.textContent = String(approved);
   if (geminiStatusEl) {
     geminiStatusEl.textContent = data.gemini.configured
-      ? `Gemini Aktif (${data.gemini.model.replace("gemini-", "")})`
-      : "Gemini API Key Girin";
+      ? "Analiz servisi aktif"
+      : "API anahtarı tanımlanmadı";
   }
   const geminiDot = document.getElementById("sidebar-gemini-dot");
   if (geminiDot) {
-    geminiDot.classList.remove("status-dot--amber", "status-dot--green");
+    geminiDot.classList.remove("status-indicator-dot--warn", "status-indicator-dot--ok");
     geminiDot.classList.add(
-      data.gemini.configured ? "status-dot--green" : "status-dot--amber"
+      data.gemini.configured ? "status-indicator-dot--ok" : "status-indicator-dot--warn"
     );
   }
 
@@ -298,11 +298,11 @@ function renderTable(): void {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="empty-state">
-          <div class="empty-state-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>
-          </div>
-          <strong style="color: var(--text); font-size: 0.96rem;">Henüz kayıtlı akademisyen bulunmuyor</strong>
-          <div style="margin-block-start: 0.3rem; font-size: 0.85rem;">Yukarıdaki alana bir AKBİS profil linki yapıştırarak tüm yayın ve projeleri saniyeler içinde çekebilirsiniz.</div>
+          <strong style="color: var(--text); font-size: 0.95rem; display: block;">Kayıtlı akademisyen bulunmuyor</strong>
+          <div style="margin-block: 0.3rem 1rem; font-size: 0.85rem;">AKBİS profil adresi ekleyerek yayın, proje ve patent kayıtlarını içeri aktarabilirsiniz.</div>
+          <button type="button" class="btn btn-primary btn-sm" data-open-add="true">
+            + Akademisyen Ekle
+          </button>
         </td>
       </tr>
     `;
@@ -322,30 +322,31 @@ function renderTable(): void {
     .map((r) => {
       const areasHtml =
         r.approvedConsultingAreas.length > 0
-          ? `<div class="area-chips">
+          ? `<ol class="area-list">
               ${r.approvedConsultingAreas
                 .map(
                   (a, idx) =>
-                    `<div class="area-chip" title="${escapeHtml(a.targetSectors.join(", "))}">
-                       <span class="area-chip-num">${idx + 1}</span>
+                    `<li title="${escapeHtml(a.targetSectors.join(", "))}">
+                       <span class="area-num">${String(idx + 1).padStart(2, "0")}.</span>
                        <span>${escapeHtml(a.title)}</span>
-                     </div>`
+                     </li>`
                 )
                 .join("")}
-            </div>`
+            </ol>`
           : r.aiSuggestedAreas.length > 0
-            ? `<span class="hint">Gemini ${r.aiSuggestedAreas.length} alan önerdi, onay bekleniyor</span>`
-            : `<span class="hint">Henüz belirlenmedi</span>`;
+            ? `<span class="hint">${r.aiSuggestedAreas.length} alan önerildi · onay bekleniyor</span>`
+            : `<span class="hint">—</span>`;
 
       const syncMeta =
         r.syncStatus === "error"
-          ? `<div style="margin-block-start:0.35rem;"><span class="badge badge-red" title="${escapeHtml(r.syncError)}">Çekim Hatası</span></div>`
-          : `<div class="hint" style="margin-block-start:0.35rem;">Son: ${escapeHtml(formatDateTr(r.lastSyncedAt))}</div>`;
+          ? `<div style="margin-block-start:0.3rem;"><span class="badge badge-red" title="${escapeHtml(r.syncError)}">Senkronizasyon Hatası</span></div>`
+          : `<div class="hint" style="margin-block-start:0.25rem;">Güncelleme: ${escapeHtml(formatDateTr(r.lastSyncedAt))}</div>`;
 
       const cvBadge = r.latestCv
-        ? `<div style="margin-block-start:0.4rem;">
-             <a href="/api/admin/researchers/${r.id}/cv" target="_blank" rel="noopener" class="badge badge-blue" style="text-decoration:none;" title="${escapeHtml(r.latestCv.filename)}">
-               CV Görüntüle ↗
+        ? `<div style="margin-block-start:0.35rem;">
+             <a href="/api/admin/researchers/${r.id}/cv" target="_blank" rel="noopener" class="prof-link" title="${escapeHtml(r.latestCv.filename)}">
+               <span>Özgeçmiş (CV)</span>
+               <span aria-hidden="true">↗</span>
              </a>
            </div>`
         : "";
@@ -359,46 +360,50 @@ function renderTable(): void {
                 ${r.title ? `<span class="prof-title">${escapeHtml(r.title)}</span>` : ""}
                 <div class="prof-name">${escapeHtml(r.fullName)}</div>
                 <a href="${escapeHtml(r.akbisUrl)}" target="_blank" rel="noopener" class="prof-link">
-                  <span>AKBİS Profili</span>
+                  <span>AKBİS</span>
                   <span aria-hidden="true">↗</span>
                 </a>
               </div>
             </div>
           </th>
           <td>
-            <div style="font-weight: 600; font-size: 0.84rem; color: var(--text);">${escapeHtml(r.faculty || "—")}</div>
+            <div style="font-weight: 500; font-size: 0.85rem; color: var(--text);">${escapeHtml(r.faculty || "—")}</div>
             <div class="hint">${escapeHtml(r.department || "")}</div>
-            ${r.email ? `<div class="hint" style="margin-block-start: 0.25rem;">${escapeHtml(r.email)}</div>` : ""}
+            ${r.email ? `<div class="hint" style="margin-block-start: 0.2rem;">${escapeHtml(r.email)}</div>` : ""}
           </td>
           <td>
-            <div class="stat-pills">
-              <span class="badge badge-indigo">${r.stats.articleCount} Makale</span>
-              <span class="badge badge-green">${r.stats.projectCount} Proje</span>
-              <span class="badge badge-amber">${r.stats.patentCount} Patent</span>
-              <span class="badge badge-neutral">${r.stats.proceedingCount} Bildiri</span>
-              <span class="badge badge-neutral">${r.stats.thesisCount} Tez</span>
+            <div class="metrics-inline">
+              <span class="metric-pair"><strong>${r.stats.articleCount}</strong> Makale</span>
+              <span>·</span>
+              <span class="metric-pair"><strong>${r.stats.projectCount}</strong> Proje</span>
+              <span>·</span>
+              <span class="metric-pair"><strong>${r.stats.patentCount}</strong> Patent</span>
+              <span>·</span>
+              <span class="metric-pair"><strong>${r.stats.proceedingCount}</strong> Bildiri</span>
+              <span>·</span>
+              <span class="metric-pair"><strong>${r.stats.thesisCount}</strong> Tez</span>
             </div>
             ${syncMeta}
           </td>
           <td>
             ${workflowBadge(r.workflowStatus)}
             ${cvBadge}
-            ${r.approvedAt ? `<div class="hint" style="margin-block-start:0.3rem;">${escapeHtml(formatDateTr(r.approvedAt))}</div>` : ""}
+            ${r.approvedAt ? `<div class="hint" style="margin-block-start:0.25rem;">${escapeHtml(formatDateTr(r.approvedAt))}</div>` : ""}
           </td>
           <td>${areasHtml}</td>
           <td>
             <div class="row-actions">
               <button type="button" class="btn btn-soft-primary btn-sm" data-action="invite" data-id="${r.id}">
-                ${r.inviteToken ? "Davet Linki" : "Davet Oluştur"}
+                ${r.inviteToken ? "Davet Bağlantısı" : "Davet Oluştur"}
               </button>
               <button type="button" class="btn btn-secondary btn-sm" data-action="detail" data-id="${r.id}">
-                Detay
+                İncele
               </button>
               <button type="button" class="btn btn-secondary btn-icon" data-action="sync" data-id="${r.id}" title="AKBİS Verilerini Yenile" aria-label="AKBİS Verilerini Yenile">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
               </button>
-              <button type="button" class="btn btn-danger btn-icon" data-action="delete" data-id="${r.id}" title="Akademisyeni Sil" aria-label="Akademisyeni Sil">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              <button type="button" class="btn btn-danger btn-icon" data-action="delete" data-id="${r.id}" title="Kaydı Sil" aria-label="Kaydı Sil">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               </button>
             </div>
           </td>
@@ -473,7 +478,7 @@ async function openInviteDialog(
   if (urlCode) urlCode.textContent = json.inviteUrl;
   if (openBtn) openBtn.href = json.inviteUrl;
   if (templateBox) {
-    templateBox.value = `Sayın ${fullTitle},\n\nÜniversite-Sanayi İşbirliği çalışmalarımız kapsamında AKBİS akademik profiliniz sistemimize aktarılmıştır. Güncel özgeçmişinizi (CV) yükleyerek sanayiye danışmanlık verebileceğiniz öncelikli alanları onaylamak/düzenlemek için aşağıdaki özel davet bağlantısını kullanabilirsiniz:\n\n${json.inviteUrl}\n\nKatkılarınız için teşekkür ederiz.\nTeknoloji Transfer Ofisi (TTO)`;
+    templateBox.value = `Sayın ${fullTitle},\n\nÜniversite-Sanayi İşbirliği çalışmalarımız kapsamında AKBİS akademik profiliniz sistemimize aktarılmıştır. Güncel özgeçmişinizi (CV) yükleyerek sanayiye danışmanlık verebileceğiniz öncelikli alanları onaylamak ve düzenlemek için aşağıdaki bağlantıyı kullanabilirsiniz:\n\n${json.inviteUrl}\n\nKatkılarınız için teşekkür ederiz.\nGAUN TargeT Teknoloji Transfer Ofisi`;
   }
 
   const dlg = document.getElementById("invite-dialog") as HTMLDialogElement | null;
@@ -495,10 +500,10 @@ function renderConsultingAreaList(
       .map((a, idx) => {
         const srcBadge =
           a.source === "professor_added"
-            ? `<span class="badge badge-blue">Akademisyen Ekledi</span>`
+            ? `<span class="badge badge-navy">Akademisyen Ekledi</span>`
             : a.source === "professor_edited"
-              ? `<span class="badge badge-amber">Akademisyen Düzenledi</span>`
-              : `<span class="badge badge-green">Gemini AI Önerisi</span>`;
+              ? `<span class="badge badge-amber">Düzenlendi</span>`
+              : `<span class="badge badge-neutral">Sistem Önerisi</span>`;
         return `
           <li class="detail-item">
             <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-block-end:0.3rem;">
@@ -909,7 +914,22 @@ function initEventListeners(): void {
     await loadOverview();
   });
 
-  // Fill Sample AKBIS URL & Multiline Toggle
+  // Open Add Researcher Modal
+  const addDialog = document.getElementById(
+    "add-researcher-dialog"
+  ) as HTMLDialogElement | null;
+  const openAddDialog = () => {
+    addDialog?.showModal();
+    const textarea = document.getElementById(
+      "akbis-urls"
+    ) as HTMLTextAreaElement | null;
+    textarea?.focus();
+  };
+  document
+    .getElementById("btn-open-add-dialog")
+    ?.addEventListener("click", openAddDialog);
+
+  // Fill Sample AKBIS URL
   document.getElementById("btn-fill-sample")?.addEventListener("click", () => {
     const textarea = document.getElementById(
       "akbis-urls"
@@ -918,39 +938,6 @@ function initEventListeners(): void {
       textarea.value =
         "https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik";
       textarea.focus();
-    }
-  });
-
-  const multiBtn = document.getElementById(
-    "btn-toggle-multiline"
-  ) as HTMLButtonElement | null;
-  const urlsTextarea = document.getElementById(
-    "akbis-urls"
-  ) as HTMLTextAreaElement | null;
-  multiBtn?.addEventListener("click", () => {
-    if (!urlsTextarea) return;
-    const active = multiBtn.getAttribute("aria-pressed") === "true";
-    const next = !active;
-    multiBtn.setAttribute("aria-pressed", next ? "true" : "false");
-    urlsTextarea.classList.toggle("is-multiline", next);
-    multiBtn.textContent = next ? "Tekli Mod" : "Çoklu Link Modu";
-    urlsTextarea.placeholder = next
-      ? "Her satıra bir AKBİS profil linki yapıştırın..."
-      : "https://akbis.gaziantep.edu.tr/detay/?A_ID=123199_profesor_halil-ibrahim-celik";
-    urlsTextarea.focus();
-  });
-
-  urlsTextarea?.addEventListener("keydown", (e) => {
-    if (
-      e.key === "Enter" &&
-      !e.shiftKey &&
-      !e.isComposing &&
-      !urlsTextarea.classList.contains("is-multiline")
-    ) {
-      e.preventDefault();
-      (
-        document.getElementById("add-researcher-form") as HTMLFormElement | null
-      )?.requestSubmit();
     }
   });
 
@@ -990,16 +977,17 @@ function initEventListeners(): void {
       }
 
       textarea.value = "";
+      addDialog?.close();
       const addedCount = json.added?.length || 0;
       const errCount = json.errors?.length || 0;
       if (errCount > 0) {
         showStatus(
-          `${addedCount} akademisyen kaydedildi, ${errCount} linkte hata oluştu: ${json.errors[0].error}`,
+          `${addedCount} akademisyen kaydedildi, ${errCount} bağlantıda hata oluştu: ${json.errors[0].error}`,
           "error"
         );
       } else {
         showStatus(
-          `${addedCount} akademisyenin tüm AKBİS bilgileri PostgreSQL veritabanına kaydedildi.`,
+          `${addedCount} akademisyen profili başarıyla eklendi.`,
           "success"
         );
       }
@@ -1040,7 +1028,7 @@ function initEventListeners(): void {
       if (statusSelect) statusSelect.value = val;
 
       for (const p of document.querySelectorAll<HTMLButtonElement>(
-        "#segmented-filter-group .seg-pill"
+        "#segmented-filter-group .filter-tab"
       )) {
         p.classList.toggle("is-active", p === pill);
       }
@@ -1075,6 +1063,13 @@ function initEventListeners(): void {
   document
     .getElementById("researchers-tbody")
     ?.addEventListener("click", async (e) => {
+      const openAddBtn = (e.target as HTMLElement).closest<HTMLButtonElement>(
+        "button[data-open-add]"
+      );
+      if (openAddBtn) {
+        openAddDialog();
+        return;
+      }
       const target = (e.target as HTMLElement).closest<HTMLButtonElement>(
         "button[data-action]"
       );

@@ -131,11 +131,15 @@ function renderProfessorHeader(r: InviteResearcherPayload): void {
   }
   if (statsEl) {
     statsEl.innerHTML = `
-      <span class="badge badge-blue">${r.stats.articleCount} Makale</span>
-      <span class="badge badge-green">${r.stats.projectCount} Proje</span>
-      <span class="badge badge-amber">${r.stats.patentCount} Patent</span>
-      <span class="badge badge-neutral">${r.stats.proceedingCount} Bildiri</span>
-      <span class="badge badge-neutral">${r.stats.thesisCount} Tez</span>
+      <span class="metric-pair"><strong>${r.stats.articleCount}</strong> Makale</span>
+      <span>·</span>
+      <span class="metric-pair"><strong>${r.stats.projectCount}</strong> Proje</span>
+      <span>·</span>
+      <span class="metric-pair"><strong>${r.stats.patentCount}</strong> Patent</span>
+      <span>·</span>
+      <span class="metric-pair"><strong>${r.stats.proceedingCount}</strong> Bildiri</span>
+      <span>·</span>
+      <span class="metric-pair"><strong>${r.stats.thesisCount}</strong> Tez</span>
     `;
   }
 
@@ -227,10 +231,10 @@ function renderEditableAreas(): void {
     .map((area, idx) => {
       const badgeHtml =
         area.source === "professor_added"
-          ? `<span class="badge badge-blue">Sizin Eklediğiniz Alan</span>`
+          ? `<span class="badge badge-navy">Eklenen Alan</span>`
           : area.source === "professor_edited"
             ? `<span class="badge badge-amber">Düzenlendi</span>`
-            : `<span class="badge badge-green">Yapay Zeka Önerisi #${idx + 1}</span>`;
+            : `<span class="badge badge-neutral">Önerilen Alan</span>`;
 
       const titleId = `area-title-${area.id}`;
       const descId = `area-desc-${area.id}`;

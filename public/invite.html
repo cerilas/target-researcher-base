@@ -3,65 +3,66 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Akademisyen Sanayi Danışmanlık Alanı Belirleme | TTO</title>
+  <title>GAUN TargeT TTO — Akademisyen Sanayi Danışmanlık Formu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=20261218-4">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=20261219-1">
 </head>
 <body>
   <header class="topbar">
-    <div class="topbar-inner" style="max-inline-size: 860px;">
+    <div class="topbar-inner" style="max-inline-size: 820px;">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">TTO</div>
-        <div>
-          <div class="brand-title">
-            <span>Üniversite - Sanayi İşbirliği Portalı</span>
-            <span class="brand-pill">Akademisyen Daveti</span>
-          </div>
-          <div class="brand-subtitle">Güncel CV Yükleme ve Sanayi Danışmanlık Alanı Onay Ekranı</div>
-        </div>
+        <img
+          src="/target-logo.png"
+          alt="GAUN TargeT Teknoloji Transfer Ofisi"
+          class="brand-logo"
+          width="132"
+          height="34"
+        >
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="brand-context">
+          <span class="brand-system-name">Sanayi Danışmanlık Bilgi Sistemi</span>
+          <span class="brand-unit-name">Akademisyen Özgeçmiş ve Uzmanlık Onay Formu</span>
+        </span>
       </div>
     </div>
   </header>
 
   <main class="invite-container" id="invite-main">
     <div id="loading-card" class="card empty-state">
-      Davet bilgileriniz yükleniyor, lütfen bekleyin...
+      Bilgileriniz yükleniyor, lütfen bekleyin...
     </div>
 
     <div id="error-card" class="card" hidden>
-      <h2 style="color: var(--danger); margin-block-start: 0;">Davet Bağlantısı Bulunamadı</h2>
+      <h2 style="color: var(--crimson); margin-block-start: 0;">Davet Bağlantısı Geçersiz</h2>
       <p id="error-card-msg" style="color: var(--text-muted); margin-block-end: 0;"></p>
     </div>
 
     <div id="wizard-wrapper" hidden>
-      <!-- Professor Welcome Hero Card -->
-      <section class="prof-hero-card" aria-label="Akademisyen AKBİS Özeti">
-        <div class="prof-hero-banner" aria-hidden="true"></div>
-        <div class="prof-hero-body">
-          <div class="prof-hero-identity">
-            <div id="prof-avatar-slot"></div>
-            <div style="padding-block-top: 0.3rem;">
-              <span class="prof-title" id="prof-title"></span>
-              <h1 id="prof-fullname" style="margin: 0.1rem 0 0.2rem; font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em;"></h1>
-              <div id="prof-dept" style="font-size: 0.85rem; color: var(--text-muted);"></div>
-            </div>
+      <!-- Dignified Institutional Identity Card -->
+      <section class="prof-identity-card" aria-label="Akademisyen AKBİS Özeti">
+        <div class="prof-identity-left">
+          <div id="prof-avatar-slot"></div>
+          <div>
+            <span class="prof-title" id="prof-title"></span>
+            <h1 id="prof-fullname" style="margin: 0.1rem 0 0.2rem; font-size: 1.2rem; font-weight: 700; letter-spacing: -0.015em;"></h1>
+            <div id="prof-dept" style="font-size: 0.84rem; color: var(--text-muted);"></div>
           </div>
-          <div id="prof-akbis-stats" class="stat-pills" style="max-inline-size: none;"></div>
         </div>
+        <div id="prof-akbis-stats" class="metrics-inline" style="max-inline-size: none;"></div>
       </section>
 
-      <!-- 3-Step Progress Bar -->
+      <!-- Clean Connected 3-Step Bar -->
       <nav aria-label="İlerleme Adımları">
         <ol class="stepper">
           <li class="step-pill" id="step-ind-1" aria-current="step">
             <span class="step-num">1</span>
-            <span>Güncel CV Yükleme</span>
+            <span>Güncel Özgeçmiş</span>
           </li>
           <li class="step-pill" id="step-ind-2">
             <span class="step-num">2</span>
-            <span>Top 5 Danışmanlık İnceleme</span>
+            <span>Danışmanlık Alanları</span>
           </li>
           <li class="step-pill" id="step-ind-3">
             <span class="step-num">3</span>
@@ -74,17 +75,17 @@
       <section class="card" id="step-1-section" tabindex="-1">
         <div class="card-header">
           <div>
-            <h2 id="cv-upload-heading">1. Adım: Güncel Özgeçmişinizi (CV) Yükleyin</h2>
+            <h2 id="cv-upload-heading">Güncel Özgeçmişinizi (CV) Yükleyin</h2>
             <p class="card-subtitle">
-              AKBİS profilinizdeki yayın, proje ve patent verileriniz sistemimize aktarılmıştır. Güncel CV'nizi yüklediğinizde yapay zeka her iki kaynağı birlikte analiz ederek sanayiye danışmanlık verebileceğiniz en güçlü 5 alanı çıkaracaktır.
+              AKBİS üzerindeki yayın, proje ve patent kayıtlarınızla güncel özgeçmişiniz birlikte değerlendirilerek sanayiye danışmanlık verebileceğiniz öncelikli 5 çalışma alanı önerilecektir.
             </p>
           </div>
         </div>
 
-        <div id="existing-cv-banner" hidden style="margin-block-end: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-sm); background: var(--primary-soft); border: 1px solid var(--primary-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
-          <div id="existing-cv-text" style="font-size: 0.88rem;"></div>
+        <div id="existing-cv-banner" hidden style="margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm); background: var(--navy-subtle); border: 1px solid var(--navy-border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
+          <div id="existing-cv-text" style="font-size: 0.86rem;"></div>
           <button type="button" id="btn-skip-to-step2" class="btn btn-secondary btn-sm">
-            Mevcut Alanlara Geç →
+            Danışmanlık Alanlarına Geç →
           </button>
         </div>
 
@@ -100,13 +101,13 @@
           >
           <label for="cv-file-input" class="file-dropzone-label" id="cv-dropzone">
             <span class="dropzone-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </span>
-            <span style="font-size: 0.98rem; font-weight: 700; color: var(--text);">
-              CV Dosyanızı Seçmek İçin Tıklayın veya Buraya Sürükleyin
+            <span style="font-size: 0.94rem; font-weight: 600; color: var(--text);">
+              Dosya seçmek için tıklayın veya bu alana sürükleyin
             </span>
-            <span id="cv-file-hint" class="hint" style="margin-block-start: 0.3rem;">
-              PDF (.pdf), Word (.docx) veya Metin (.txt) • Maksimum 20 MB
+            <span id="cv-file-hint" class="hint" style="margin-block-start: 0.25rem;">
+              PDF, DOCX veya TXT formatı (Maks. 20 MB)
             </span>
             <span id="selected-file-chip" class="selected-file-chip" hidden></span>
           </label>
@@ -114,7 +115,7 @@
           <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; justify-content: space-between;">
             <span id="analyze-progress-msg" class="hint" role="status" aria-live="polite"></span>
             <button type="submit" id="btn-upload-analyze" class="btn btn-primary">
-              CV'yi Yükle ve Top 5 Danışmanlık Alanını Çıkar →
+              Özgeçmişi Yükle ve Alanları Belirle
             </button>
           </div>
         </form>
@@ -124,45 +125,45 @@
       <section class="card" id="step-2-section" tabindex="-1" hidden>
         <div class="card-header">
           <div>
-            <h2 id="areas-review-heading">2. Adım: Sanayi Danışmanlık Alanlarınızı İnceleyin ve Düzenleyin</h2>
+            <h2 id="areas-review-heading">Sanayi Danışmanlık Alanlarınız</h2>
             <p class="card-subtitle">
-              AKBİS çıktılarınız ve güncel CV'niz sentezlenerek aşağıdaki alanlar oluşturulmuştur. Başlık ve kapsamları düzenleyebilir, uygun görmediklerinizi silebilir veya yeni alan ekleyebilirsiniz.
+              Önerilen danışmanlık başlıklarını düzenleyebilir, uygun görmediklerinizi çıkarabilir veya yeni uzmanlık alanı ekleyebilirsiniz.
             </p>
           </div>
           <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
             <button type="button" id="btn-back-cv" class="btn btn-secondary btn-sm">
-              Yeni CV Yükle
+              Özgeçmişi Değiştir
             </button>
-            <button type="button" id="btn-reanalyze" class="btn btn-soft-primary btn-sm">
-              AI ile Yeniden Öner
+            <button type="button" id="btn-reanalyze" class="btn btn-secondary btn-sm">
+              Yeniden Analiz Et
             </button>
           </div>
         </div>
 
-        <div id="ai-warning-box" hidden style="margin-block-end: 1rem; padding: 0.85rem 1rem; border-radius: var(--radius-sm); background: var(--warning-soft); border: 1px solid var(--warning-border); color: var(--warning); font-size: 0.88rem; font-weight: 600;"></div>
+        <div id="ai-warning-box" hidden style="margin-block-end: 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-sm); background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); font-size: 0.86rem; font-weight: 500;"></div>
 
         <form id="approve-areas-form" action="#" method="POST" aria-labelledby="areas-review-heading">
           <div id="areas-list-container"></div>
 
-          <div style="margin-block: 0.85rem 1.4rem;">
+          <div style="margin-block: 0.75rem 1.25rem;">
             <button type="button" id="btn-add-area" class="btn btn-secondary">
               + Yeni Danışmanlık Alanı Ekle
             </button>
           </div>
 
           <div class="field">
-            <label for="professor-notes">Ek Notlar / Laboratuvar &amp; Test Altyapısı İmkanları (İsteğe Bağlı)</label>
+            <label for="professor-notes">Laboratuvar / Test Altyapısı ve Ek Notlar (İsteğe Bağlı)</label>
             <textarea
               id="professor-notes"
               name="professorNotes"
               rows="3"
-              placeholder="Sanayi projelerinde kullanılabilecek laboratuvar, test cihazı, yazılım altyapısı veya çalışma tercihleriniz..."
+              placeholder="Sanayi projelerinde kullanılabilecek test/analiz altyapısı veya çalışma notlarınız..."
             ></textarea>
           </div>
 
           <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.75rem; padding-block-start: 0.85rem; border-block-start: 1px solid var(--border);">
-            <button type="submit" id="btn-save-approve" class="btn btn-success">
-              Danışmanlık Alanlarımı Onayla ve Kaydet
+            <button type="submit" id="btn-save-approve" class="btn btn-primary">
+              Seçimleri Onayla ve Kaydet
             </button>
           </div>
         </form>
@@ -170,21 +171,21 @@
 
       <!-- STEP 3: Confirmation Screen -->
       <section class="card" id="step-3-section" tabindex="-1" hidden>
-        <div style="padding: 0.35rem 0;">
-          <span class="badge badge-green" style="font-size: 0.84rem; padding: 0.3rem 0.75rem; margin-block-end: 0.75rem;">
+        <div>
+          <span class="badge badge-green" style="margin-block-end: 0.65rem;">
             <span class="badge-dot" aria-hidden="true"></span>
-            Kaydedildi ve TTO Paneline Aktarıldı
+            Kayıt Tamamlandı
           </span>
-          <h2 style="margin: 0 0 0.4rem;">Teşekkür Ederiz! Danışmanlık Alanlarınız Kaydedildi.</h2>
-          <p style="color: var(--text-muted); margin-block-start: 0; font-size: 0.92rem;">
-            Onayladığınız sanayi danışmanlık alanları Teknoloji Transfer Ofisi (TTO) yönetim paneline başarıyla kaydedilmiştir:
+          <h2 style="margin: 0 0 0.35rem; font-size: 1.15rem;">Danışmanlık Alanlarınız Kaydedilmiştir</h2>
+          <p style="color: var(--text-muted); margin-block-start: 0; font-size: 0.88rem;">
+            Belirlediğiniz sanayi danışmanlık alanları GAUN TargeT Teknoloji Transfer Ofisi sistemine aktarılmıştır.
           </p>
 
-          <div id="confirmed-areas-summary" class="detail-list" style="margin-block: 1.25rem;"></div>
+          <div id="confirmed-areas-summary" class="detail-list" style="margin-block: 1.15rem;"></div>
 
-          <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
+          <div style="display: flex; flex-wrap: wrap; gap: 0.65rem;">
             <button type="button" id="btn-edit-again" class="btn btn-secondary">
-              Seçimlerimi Düzenle / Güncelle
+              Bilgileri Güncelle
             </button>
           </div>
         </div>
@@ -194,6 +195,6 @@
 
   <div id="status-banner" class="status-banner" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="/assets/invite.js?v=20261218-4"></script>
+  <script type="module" src="/assets/invite.js?v=20261219-1"></script>
 </body>
 </html>
