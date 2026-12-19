@@ -485,6 +485,7 @@ input.search-input:focus {
   border-block-end: 1px solid var(--border-subtle);
   vertical-align: middle;
   font-size: 0.84rem;
+  text-align: start;
 }
 
 .data-table thead th {
@@ -502,6 +503,7 @@ input.search-input:focus {
   font-weight: 600;
   min-inline-size: 210px;
   background: var(--surface);
+  text-align: start;
 }
 
 .data-table tbody tr:hover td,
@@ -551,7 +553,14 @@ input.search-input:focus {
 .prof-cell {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
+  text-align: start;
+}
+
+.prof-cell > div {
+  text-align: start;
+  min-inline-size: 0;
+  flex: 1;
 }
 
 .avatar {
