@@ -271,16 +271,16 @@ function formatAdminGeminiError(err: unknown): string {
 
   if (raw.includes("API_KEY_SERVICE_BLOCKED")) {
     return (
-      "Bu Google Cloud anahtarında (AQ....) servis kısıtlaması bulunuyor (API_KEY_SERVICE_BLOCKED). " +
-      "En hızlı çözüm: aistudio.google.com/api-keys sayfasından 'AIzaSy...' ile başlayan standart bir API anahtarı oluşturup buraya yapıştırın " +
-      "(veya Google Cloud Console -> Credentials ekranında bu anahtarın 'API restrictions' kısmına Vertex AI API izni ekleyin)."
+      "Bu API anahtarında servis kısıtlaması bulunuyor (API_KEY_SERVICE_BLOCKED). " +
+      "Lütfen Google AI Studio (aistudio.google.com/api-keys) üzerinden oluşturulan bir anahtar (AQ.... veya AIzaSy...) kullandığınızı " +
+      "veya Google Cloud Console -> Credentials ekranında 'Generative Language API' kısıtlamasının açık olduğunu doğrulayın."
     );
   }
 
   if (raw.includes("SERVICE_DISABLED")) {
     return (
-      "Bu anahtarın bağlı olduğu Google Cloud projesinde ilgili yapay zeka servisi etkin değil (SERVICE_DISABLED). " +
-      "aistudio.google.com/api-keys üzerinden 'AIzaSy...' ile başlayan bir anahtar oluşturup doğrudan kullanabilirsiniz."
+      "Bu anahtarın bağlı olduğu Google Cloud projesinde Generative Language API etkin değil (SERVICE_DISABLED). " +
+      "Google Cloud Console üzerinden Generative Language API'yi etkinleştirin veya aistudio.google.com/api-keys üzerinden yeni bir anahtar oluşturun."
     );
   }
 
@@ -290,7 +290,7 @@ function formatAdminGeminiError(err: unknown): string {
     raw.includes("UNAUTHENTICATED") ||
     raw.includes("Status 401")
   ) {
-    return "Girilen API anahtarı geçersiz veya yetkisiz. Lütfen aistudio.google.com/api-keys adresinden alınan geçerli bir anahtar (AIzaSy...) girin.";
+    return "Girilen API anahtarı geçersiz veya yetkisiz. Lütfen aistudio.google.com/api-keys adresinden alınan geçerli bir anahtar (AQ.... veya AIzaSy...) girin.";
   }
 
   if (raw.includes("RESOURCE_EXHAUSTED") || raw.includes("Status 429") || raw.includes('"code":429')) {
@@ -351,68 +351,71 @@ export async function generateTop5ConsultingAreas(params: {
   }
 
   const akbisDossier = buildAkbisDossierText(params.researcher);
-  const isVertexExpressKey = apiKey.startsWith("AQ.");
 
-  try {
-    if (isVertexExpressKey) {
-      const ai = new GoogleGenAI({
-        apiKey,
-        vertexai: true,
-        httpOptions: { timeout: 50_000 },
+  const mapValidatedAreas = (rawText: string): ConsultingArea[] => {
+    const parsedJson = JSON.parse(rawText);
+    const validated = ConsultingResponseZod.parse(parsedJson);
+    return validated.areas.slice(0, 5).map((item) => ({
+      id: crypto.randomUUID(),
+      title: item.title.trim(),
+      description: item.description.trim(),
+      targetSectors: item.targetSectors
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5),
+      evidence: item.evidence.trim(),
+      source: "ai" as const,
+    }));
+  };
+
+  const runVertexFallback = async (): Promise<ConsultingArea[]> => {
+    const vertexAi = new GoogleGenAI({
+      apiKey,
+      vertexai: true,
+      httpOptions: { timeout: 50_000 },
+    });
+
+    const parts: Array<any> = [];
+    if (params.cv.mimeType === "application/pdf") {
+      parts.push({
+        inlineData: {
+          data: params.cv.fileData.toString("base64"),
+          mimeType: "application/pdf",
+        },
       });
-
-      const parts: Array<any> = [];
-      if (params.cv.mimeType === "application/pdf") {
-        parts.push({
-          inlineData: {
-            data: params.cv.fileData.toString("base64"),
-            mimeType: "application/pdf",
-          },
-        });
-        parts.push({
-          text: `Ekteki PDF dosyası akademisyenin yüklediği güncel CV'dir (${params.cv.filename}).\n\nAşağıda ise aynı akademisyenin AKBİS sisteminden çekilen tüm akademik verileri yer almaktadır:\n\n${akbisDossier}\n\nLütfen hem ekteki güncel CV'yi hem de AKBİS verilerini sentezleyerek akademisyenin sanayiye danışmanlık verebileceği Top 5 alanı JSON şemasına uygun olarak çıkar.`,
-        });
-      } else {
-        const cvText = params.cv.extractedText || "";
-        parts.push({
-          text: `=== AKADEMİSYENİN YÜKLEDİĞİ GÜNCEL CV (${params.cv.filename}) ===\n${cvText}\n\n${akbisDossier}\n\nLütfen hem güncel CV'yi hem de AKBİS verilerini sentezleyerek akademisyenin sanayiye danışmanlık verebileceği Top 5 alanı JSON şemasına uygun olarak çıkar.`,
-        });
-      }
-
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents: [{ role: "user", parts }],
-          config: {
-            systemInstruction: SYSTEM_INSTRUCTION,
-            responseMimeType: "application/json",
-            responseJsonSchema: CONSULTING_RESPONSE_JSON_SCHEMA,
-          },
-        }),
-        55_000,
-        "Yapay zeka analizi zaman aşımına uğradı."
-      );
-
-      const rawText = response.text;
-      if (!rawText) {
-        throw new Error("Yapay zeka boş yanıt döndürdü. Lütfen tekrar deneyin.");
-      }
-
-      const parsedJson = JSON.parse(rawText);
-      const validated = ConsultingResponseZod.parse(parsedJson);
-      return validated.areas.slice(0, 5).map((item) => ({
-        id: crypto.randomUUID(),
-        title: item.title.trim(),
-        description: item.description.trim(),
-        targetSectors: item.targetSectors
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 5),
-        evidence: item.evidence.trim(),
-        source: "ai" as const,
-      }));
+      parts.push({
+        text: `Ekteki PDF dosyası akademisyenin yüklediği güncel CV'dir (${params.cv.filename}).\n\nAşağıda ise aynı akademisyenin AKBİS sisteminden çekilen tüm akademik verileri yer almaktadır:\n\n${akbisDossier}\n\nLütfen hem ekteki güncel CV'yi hem de AKBİS verilerini sentezleyerek akademisyenin sanayiye danışmanlık verebileceği Top 5 alanı JSON şemasına uygun olarak çıkar.`,
+      });
+    } else {
+      const cvText = params.cv.extractedText || "";
+      parts.push({
+        text: `=== AKADEMİSYENİN YÜKLEDİĞİ GÜNCEL CV (${params.cv.filename}) ===\n${cvText}\n\n${akbisDossier}\n\nLütfen hem güncel CV'yi hem de AKBİS verilerini sentezleyerek akademisyenin sanayiye danışmanlık verebileceği Top 5 alanı JSON şemasına uygun olarak çıkar.`,
+      });
     }
 
+    const response = await withTimeout(
+      vertexAi.models.generateContent({
+        model,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseJsonSchema: CONSULTING_RESPONSE_JSON_SCHEMA,
+        },
+      }),
+      55_000,
+      "Yapay zeka analizi zaman aşımına uğradı."
+    );
+
+    if (!response.text) {
+      throw new Error("Yapay zeka boş yanıt döndürdü. Lütfen tekrar deneyin.");
+    }
+    return mapValidatedAreas(response.text);
+  };
+
+  try {
+    // Primary path: Google AI Studio / Gemini Developer API (generativelanguage.googleapis.com)
+    // Supports both new Google AI Studio Authorization keys (AQ....) and legacy Standard keys (AIzaSy...).
     const ai = new GoogleGenAI({
       apiKey,
       httpOptions: { timeout: 50_000 },
@@ -438,50 +441,47 @@ export async function generateTop5ConsultingAreas(params: {
       });
     }
 
-    const interaction = await withTimeout(
-      ai.interactions.create(
-        {
-          model,
-          system_instruction: SYSTEM_INSTRUCTION,
-          input: inputBlocks,
-          generation_config: {
-            thinking_level: "low",
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create(
+          {
+            model,
+            system_instruction: SYSTEM_INSTRUCTION,
+            input: inputBlocks,
+            generation_config: {
+              thinking_level: "low",
+            },
+            response_format: {
+              type: "text",
+              mime_type: "application/json",
+              schema: CONSULTING_RESPONSE_JSON_SCHEMA,
+            },
+            store: false,
           },
-          response_format: {
-            type: "text",
-            mime_type: "application/json",
-            schema: CONSULTING_RESPONSE_JSON_SCHEMA,
-          },
-          store: false,
-        },
-        {
-          timeout_ms: 50_000,
-          retries: { strategy: "none" },
-        }
-      ),
-      55_000,
-      "Yapay zeka analizi zaman aşımına uğradı."
-    );
+          {
+            timeout_ms: 50_000,
+            retries: { strategy: "none" },
+          }
+        ),
+        55_000,
+        "Yapay zeka analizi zaman aşımına uğradı."
+      );
 
-    const rawText = interaction.output_text;
-    if (!rawText) {
-      throw new Error("Yapay zeka boş yanıt döndürdü. Lütfen tekrar deneyin.");
+      if (!interaction.output_text) {
+        throw new Error("Yapay zeka boş yanıt döndürdü. Lütfen tekrar deneyin.");
+      }
+
+      return mapValidatedAreas(interaction.output_text);
+    } catch (primaryErr: unknown) {
+      const rawPrimary = extractRawErrorText(primaryErr);
+      if (
+        apiKey.startsWith("AQ.") &&
+        rawPrimary.includes("API_KEY_SERVICE_BLOCKED")
+      ) {
+        return await runVertexFallback();
+      }
+      throw primaryErr;
     }
-
-    const parsedJson = JSON.parse(rawText);
-    const validated = ConsultingResponseZod.parse(parsedJson);
-
-    return validated.areas.slice(0, 5).map((item) => ({
-      id: crypto.randomUUID(),
-      title: item.title.trim(),
-      description: item.description.trim(),
-      targetSectors: item.targetSectors
-        .map((s) => s.trim())
-        .filter(Boolean)
-        .slice(0, 5),
-      evidence: item.evidence.trim(),
-      source: "ai" as const,
-    }));
   } catch (err: unknown) {
     console.error("[AI Analysis Error]", extractRawErrorText(err));
     throw new Error(formatInviteAiError(err));
@@ -500,58 +500,67 @@ export async function testGeminiConnection(
     throw new Error("Test edilecek Gemini API anahtarı bulunamadı.");
   }
 
-  const isVertexExpressKey = apiKey.startsWith("AQ.");
-
   try {
-    if (isVertexExpressKey) {
-      const ai = new GoogleGenAI({
-        apiKey,
-        vertexai: true,
-        httpOptions: { timeout: 18_000 },
-      });
-      const response = await withTimeout(
-        ai.models.generateContent({
-          model,
-          contents: "Sadece 'OK' yaz.",
-        }),
-        20_000,
-        "Vertex AI bağlantı testi zaman aşımına uğradı (20 sn)."
-      );
-      return {
-        ok: true,
-        model,
-        message: `Bağlantı başarılı (${model} - Vertex Express): ${(response.text || "OK").trim().slice(0, 40)}`,
-      };
-    }
-
+    // Primary path: Google AI Studio / Gemini Developer API (generativelanguage.googleapis.com)
+    // Supports both Google AI Studio Authorization keys (AQ....) and Standard keys (AIzaSy...).
     const ai = new GoogleGenAI({
       apiKey,
       httpOptions: { timeout: 18_000 },
     });
-    const interaction = await withTimeout(
-      ai.interactions.create(
-        {
-          model,
-          input: "Sadece 'OK' yaz.",
-          generation_config: {
-            thinking_level: "minimal",
-          },
-          store: false,
-        },
-        {
-          timeout_ms: 18_000,
-          retries: { strategy: "none" },
-        }
-      ),
-      20_000,
-      "API bağlantı testi zaman aşımına uğradı (20 sn). Lütfen aistudio.google.com/api-keys üzerinden alınan geçerli bir anahtar (AIzaSy...) kullandığınızı doğrulayın."
-    );
 
-    return {
-      ok: true,
-      model,
-      message: `Bağlantı başarılı (${model}): ${(interaction.output_text || "OK").trim().slice(0, 40)}`,
-    };
+    try {
+      const interaction = await withTimeout(
+        ai.interactions.create(
+          {
+            model,
+            input: "Sadece 'OK' yaz.",
+            generation_config: {
+              thinking_level: "minimal",
+            },
+            store: false,
+          },
+          {
+            timeout_ms: 18_000,
+            retries: { strategy: "none" },
+          }
+        ),
+        20_000,
+        "API bağlantı testi zaman aşımına uğradı (20 sn). Lütfen aistudio.google.com/api-keys üzerinden alınan geçerli bir anahtar (AQ.... veya AIzaSy...) kullandığınızı doğrulayın."
+      );
+
+      return {
+        ok: true,
+        model,
+        message: `Bağlantı başarılı (${model}): ${(interaction.output_text || "OK").trim().slice(0, 40)}`,
+      };
+    } catch (primaryErr: unknown) {
+      const rawPrimary = extractRawErrorText(primaryErr);
+      // Fallback to Vertex AI Express ONLY if generativelanguage.googleapis.com explicitly blocks this AQ. key
+      if (
+        apiKey.startsWith("AQ.") &&
+        rawPrimary.includes("API_KEY_SERVICE_BLOCKED")
+      ) {
+        const vertexAi = new GoogleGenAI({
+          apiKey,
+          vertexai: true,
+          httpOptions: { timeout: 18_000 },
+        });
+        const response = await withTimeout(
+          vertexAi.models.generateContent({
+            model,
+            contents: "Sadece 'OK' yaz.",
+          }),
+          20_000,
+          "Vertex AI bağlantı testi zaman aşımına uğradı (20 sn)."
+        );
+        return {
+          ok: true,
+          model,
+          message: `Bağlantı başarılı (${model} - Vertex AI): ${(response.text || "OK").trim().slice(0, 40)}`,
+        };
+      }
+      throw primaryErr;
+    }
   } catch (err: unknown) {
     throw new Error(formatAdminGeminiError(err));
   }
