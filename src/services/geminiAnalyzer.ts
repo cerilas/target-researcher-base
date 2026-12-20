@@ -515,7 +515,7 @@ export async function testGeminiConnection(
             model,
             input: "Sadece 'OK' yaz.",
             generation_config: {
-              thinking_level: "minimal",
+              thinking_level: "low",
             },
             store: false,
           },
