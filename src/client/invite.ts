@@ -46,6 +46,18 @@ function makeId(): string {
   return `area-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+async function safeReadJson(res: Response): Promise<any> {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {
+      error: `Sunucu beklenmeyen bir yanıt döndürdü (HTTP ${res.status}). Lütfen tekrar deneyin.`,
+    };
+  }
+}
+
 function showStatus(
   message: string,
   variant: "info" | "success" | "error" = "info"
@@ -357,7 +369,7 @@ async function loadInviteData(): Promise<void> {
   }
 
   const res = await fetch(`/api/invite/${encodeURIComponent(inviteToken)}`);
-  const json = await res.json();
+  const json = await safeReadJson(res);
 
   if (loadingCard) loadingCard.hidden = true;
 
@@ -484,7 +496,7 @@ function initEvents(): void {
             body: fd,
           }
         );
-        const json = await res.json();
+        const json = await safeReadJson(res);
         if (!res.ok) {
           showStatus(json.error || "CV yüklenemedi.", "error");
           return;
@@ -552,7 +564,7 @@ function initEvents(): void {
           `/api/invite/${encodeURIComponent(inviteToken)}/reanalyze`,
           { method: "POST" }
         );
-        const json = await res.json();
+        const json = await safeReadJson(res);
         if (!res.ok) {
           showStatus(json.error || "Analiz başarısız oldu.", "error");
           return;
@@ -658,7 +670,7 @@ function initEvents(): void {
             }),
           }
         );
-        const json = await res.json();
+        const json = await safeReadJson(res);
         if (!res.ok) {
           showStatus(json.error || "Kaydetme başarısız oldu.", "error");
           return;

@@ -228,6 +228,30 @@ Kurallar:
 - Patentlere, tamamlanmış/devam eden projelere ve güncel CV'deki en son çalışmalara, cihaz/test/yazılım/prototip yetkinliklerine özel ağırlık ver.
 - Tüm çıktılar akıcı, kurumsal ve doğru Türkçe ile yazılmalıdır.`;
 
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string
+): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(
+            new Error(
+              `${label} zaman aşımına uğradı (${Math.round(ms / 1000)} sn). Lütfen Ayarlar'dan geçerli bir Google AI Studio API anahtarı (AIzaSy...) tanımlı olduğunu doğrulayın.`
+            )
+          );
+        }, ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export async function generateTop5ConsultingAreas(params: {
   researcher: ResearcherDetail;
   cv: {
@@ -244,7 +268,10 @@ export async function generateTop5ConsultingAreas(params: {
     );
   }
 
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { timeout: 45_000 },
+  });
   const akbisDossier = buildAkbisDossierText(params.researcher);
 
   const inputBlocks: Array<any> = [];
@@ -267,17 +294,21 @@ export async function generateTop5ConsultingAreas(params: {
     });
   }
 
-  const interaction = await ai.interactions.create({
-    model,
-    system_instruction: SYSTEM_INSTRUCTION,
-    input: inputBlocks,
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: CONSULTING_RESPONSE_JSON_SCHEMA,
-    },
-    store: false,
-  });
+  const interaction = await withTimeout(
+    ai.interactions.create({
+      model,
+      system_instruction: SYSTEM_INSTRUCTION,
+      input: inputBlocks,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: CONSULTING_RESPONSE_JSON_SCHEMA,
+      },
+      store: false,
+    }),
+    55_000,
+    "Yapay zeka analizi"
+  );
 
   const rawText = interaction.output_text;
   if (!rawText) {
@@ -318,12 +349,19 @@ export async function testGeminiConnection(
     throw new Error("Test edilecek Gemini API anahtarı bulunamadı.");
   }
 
-  const ai = new GoogleGenAI({ apiKey });
-  const interaction = await ai.interactions.create({
-    model,
-    input: "Sadece 'OK' yaz.",
-    store: false,
+  const ai = new GoogleGenAI({
+    apiKey,
+    httpOptions: { timeout: 20_000 },
   });
+  const interaction = await withTimeout(
+    ai.interactions.create({
+      model,
+      input: "Sadece 'OK' yaz.",
+      store: false,
+    }),
+    20_000,
+    "Gemini API bağlantı testi"
+  );
 
   return {
     ok: true,
