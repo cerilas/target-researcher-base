@@ -997,7 +997,7 @@ async function openDetailDialog(researcherId: number): Promise<void> {
           r.aiSuggestedAreas.length > 0
             ? `<details style="margin-block-start:1.25rem;">
                  <summary style="cursor:pointer; font-weight:600; color:var(--text-muted);">
-                   İlk Gemini AI Top 5 Önerisini Gör (${r.aiSuggestedAreas.length})
+                   İlk Yapay Zeka Top 5 Önerisini Gör (${r.aiSuggestedAreas.length})
                  </summary>
                  <div style="margin-block-start:0.75rem;">
                    ${renderConsultingAreaList(r.aiSuggestedAreas, "")}

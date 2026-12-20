@@ -467,7 +467,7 @@ function initEvents(): void {
 
       btn.disabled = true;
       const origText = btn.textContent;
-      btn.textContent = "CV Yükleniyor ve Gemini AI Analiz Ediyor...";
+      btn.textContent = "CV Yükleniyor ve Yapay Zeka ile Analiz Ediliyor...";
       if (progressMsg) {
         progressMsg.textContent =
           "AKBİS yayınlarınız ve güncel CV'niz analiz ediliyor (yaklaşık 5-15 saniye)...";
