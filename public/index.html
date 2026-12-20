@@ -519,6 +519,24 @@
     </form>
   </dialog>
 
+  <!-- Approved Consulting Areas Override Confirmation Dialog -->
+  <dialog id="confirm-consulting-dialog" class="dialog-narrow" aria-labelledby="confirm-consulting-title">
+    <div class="dialog-header">
+      <h1 id="confirm-consulting-title">Onaylı Danışmanlık Alanlarını Güncelle</h1>
+    </div>
+    <form method="dialog">
+      <div class="dialog-body">
+        <p id="confirm-consulting-text" style="margin: 0;">
+          Bu danışmanlık alanları akademisyen tarafından seçilip onaylanmıştır. Mevcut seçimleri değiştirmek istediğinize emin misiniz?
+        </p>
+      </div>
+      <div class="dialog-footer">
+        <button value="cancel" class="btn btn-secondary" autofocus>Vazgeç</button>
+        <button value="confirm" class="btn btn-primary">Evet, Değiştir ve Kaydet</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Local Relay Agent Download Dialog (Windows + macOS) -->
   <dialog id="agent-dialog" class="dialog-narrow" closedby="any" aria-labelledby="agent-dialog-title">
     <div class="dialog-header">
@@ -566,6 +584,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="/assets/admin.js?v=20261220-1"></script>
+  <script type="module" src="/assets/admin.js?v=20261220-3"></script>
 </body>
 </html>

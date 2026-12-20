@@ -184,7 +184,12 @@ export interface ConsultingArea {
   description: string;
   targetSectors: string[];
   evidence: string;
-  source: "ai" | "professor_edited" | "professor_added";
+  source:
+    | "ai"
+    | "professor_edited"
+    | "professor_added"
+    | "admin_edited"
+    | "admin_added";
 }
 
 export type WorkflowStatus =

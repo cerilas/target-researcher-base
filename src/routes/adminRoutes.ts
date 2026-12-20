@@ -1,10 +1,13 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Router, type Request, type Response } from "express";
 import cron from "node-cron";
+import { z } from "zod";
 import {
   addSyncLog,
+  adminUpdateConsultingAreas,
   bulkDeleteResearchers,
   createOrGetInviteToken,
   deleteAllResearchers,
@@ -20,6 +23,7 @@ import {
   setSetting,
   upsertPlaceholderResearcher,
 } from "../db/repository.js";
+import type { ConsultingArea } from "../shared/types.js";
 import {
   discoverAllAkbisProfileUrls,
   fetchAkbisHtml,
@@ -783,6 +787,91 @@ adminRouter.post(
     } catch (err: any) {
       res.status(500).json({
         error: err?.message || "Davet linki oluşturulamadı.",
+      });
+    }
+  }
+);
+
+const AdminConsultingAreasSchema = z.object({
+  areas: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        title: z
+          .string()
+          .trim()
+          .min(3, "Danışmanlık alanı başlığı en az 3 karakter olmalıdır."),
+        description: z
+          .string()
+          .trim()
+          .min(5, "Lütfen kısa bir danışmanlık kapsamı/açıklaması girin."),
+        targetSectors: z.array(z.string().trim()).default([]),
+        evidence: z.string().trim().default(""),
+        source: z
+          .enum([
+            "ai",
+            "professor_edited",
+            "professor_added",
+            "admin_edited",
+            "admin_added",
+          ])
+          .default("admin_added"),
+      })
+    )
+    .max(15, "En fazla 15 danışmanlık alanı kaydedilebilir."),
+  professorNotes: z.string().trim().max(2000).optional().nullable(),
+});
+
+adminRouter.put(
+  "/researchers/:id/consulting-areas",
+  async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        res.status(400).json({ error: "Geçersiz akademisyen ID." });
+        return;
+      }
+
+      const existing = await getResearcherById(id);
+      if (!existing) {
+        res.status(404).json({ error: "Akademisyen bulunamadı." });
+        return;
+      }
+
+      const parsed = AdminConsultingAreasSchema.safeParse(req.body ?? {});
+      if (!parsed.success) {
+        const firstIssue =
+          parsed.error.issues[0]?.message ||
+          "Geçersiz danışmanlık alanı verisi.";
+        res.status(400).json({ error: firstIssue });
+        return;
+      }
+
+      const normalizedAreas: ConsultingArea[] = parsed.data.areas.map(
+        (item) => ({
+          id: item.id?.trim() || crypto.randomUUID(),
+          title: item.title.trim(),
+          description: item.description.trim(),
+          targetSectors: item.targetSectors
+            .map((s) => s.trim())
+            .filter(Boolean)
+            .slice(0, 8),
+          evidence: item.evidence.trim(),
+          source: item.source,
+        })
+      );
+
+      await adminUpdateConsultingAreas({
+        researcherId: id,
+        areas: normalizedAreas,
+        professorNotes: parsed.data.professorNotes?.trim() || null,
+      });
+
+      const updated = await getResearcherById(id);
+      res.json({ ok: true, researcher: updated });
+    } catch (err: any) {
+      res.status(500).json({
+        error: err?.message || "Danışmanlık alanları güncellenemedi.",
       });
     }
   }

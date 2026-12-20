@@ -246,7 +246,9 @@ function renderEditableAreas(): void {
           ? `<span class="badge badge-navy">Eklenen Alan</span>`
           : area.source === "professor_edited"
             ? `<span class="badge badge-amber">Düzenlendi</span>`
-            : `<span class="badge badge-neutral">Önerilen Alan</span>`;
+            : area.source === "admin_added" || area.source === "admin_edited"
+              ? `<span class="badge badge-navy">TTO Güncelledi</span>`
+              : `<span class="badge badge-neutral">Önerilen Alan</span>`;
 
       const titleId = `area-title-${area.id}`;
       const descId = `area-desc-${area.id}`;

@@ -193,6 +193,51 @@ async function runTests() {
     assert.ok(csvText.includes("HALİL İBRAHİM ÇELİK"));
     assert.ok(csvText.includes("Akıllı Tekstiller"));
 
+    // 8b. Verify Admin Can Override/Update Approved Consulting Areas
+    console.log("9b. Verifying Admin override of approved consulting areas...");
+    const adminUpdateRes = await fetch(
+      `${baseUrl}/api/admin/researchers/${updatedProf.id}/consulting-areas`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          areas: [
+            {
+              id: updatedProf.approvedConsultingAreas[0].id,
+              title:
+                "Yapay Görme Destekli Endüstriyel Kumaş Hata Tespit ve Otomasyon Sistemleri",
+              description:
+                "TTO tarafından revize edilen sanayi danışmanlık kapsamı.",
+              targetSectors: ["Dokuma Sanayi", "Otomasyon"],
+              evidence: "Patent ve TÜBİTAK projeleri",
+              source: "admin_edited",
+            },
+            {
+              title: "TTO Eklenen Yeni Sanayi Danışmanlık Alanı",
+              description: "Sanayi firmalarına özel prototip test sistemi geliştirme.",
+              targetSectors: ["Tekstil Makine Sanayi"],
+              evidence: "TTO değerlendirmesi",
+              source: "admin_added",
+            },
+          ],
+          professorNotes: "TTO ve akademisyen ortak revizyonu ile güncellendi.",
+        }),
+      }
+    );
+    assert.equal(adminUpdateRes.status, 200);
+    const adminUpdateJson = await adminUpdateRes.json();
+    assert.equal(adminUpdateJson.ok, true);
+    assert.equal(adminUpdateJson.researcher.workflowStatus, "approved");
+    assert.equal(adminUpdateJson.researcher.approvedConsultingAreas.length, 2);
+    assert.equal(
+      adminUpdateJson.researcher.approvedConsultingAreas[0].source,
+      "admin_edited"
+    );
+    assert.equal(
+      adminUpdateJson.researcher.approvedConsultingAreas[1].source,
+      "admin_added"
+    );
+
     // 9. Verify Gemini API Key Saving via Admin Panel Settings
     console.log("10. Verifying Gemini API key storage & masking in settings...");
     const setRes = await fetch(`${baseUrl}/api/admin/settings`, {

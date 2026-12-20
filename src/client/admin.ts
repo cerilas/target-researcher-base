@@ -52,6 +52,22 @@ let pendingDeleteAction:
 let toastTimer: number | undefined;
 let pendingPollTimer: number | undefined;
 let crawlDismissed = false;
+let activeDetailResearcher: ResearcherDetail | null = null;
+let isEditingDetailConsulting = false;
+let adminWorkingAreas: ConsultingArea[] = [];
+let adminWorkingNotes = "";
+let pendingConsultingSavePayload: {
+  researcherId: number;
+  areas: ConsultingArea[];
+  professorNotes: string | null;
+} | null = null;
+
+function makeAreaId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `area-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
 
 function escapeHtml(raw: unknown): string {
   return String(raw ?? "")
@@ -541,9 +557,21 @@ function renderTable(): void {
                      </li>`
                 )
                 .join("")}
-            </ol>`
+            </ol>
+            <div style="margin-block-start: 0.3rem;">
+              <button type="button" class="prof-link" style="background:none; border:0; padding:0; cursor:pointer; font:inherit; font-size:0.74rem;" data-action="edit-consulting" data-id="${r.id}">
+                <span>Alanları Düzenle</span>
+                <span aria-hidden="true">✎</span>
+              </button>
+            </div>`
           : r.aiSuggestedAreas.length > 0
-            ? `<span class="hint">${r.aiSuggestedAreas.length} alan önerildi · onay bekleniyor</span>`
+            ? `<span class="hint">${r.aiSuggestedAreas.length} alan önerildi · onay bekleniyor</span>
+               <div style="margin-block-start: 0.25rem;">
+                 <button type="button" class="prof-link" style="background:none; border:0; padding:0; cursor:pointer; font:inherit; font-size:0.74rem;" data-action="edit-consulting" data-id="${r.id}">
+                   <span>İncele / Düzenle</span>
+                   <span aria-hidden="true">✎</span>
+                 </button>
+               </div>`
             : `<span class="hint">—</span>`;
 
       const syncMeta =
@@ -795,8 +823,12 @@ function renderConsultingAreaList(
           a.source === "professor_added"
             ? `<span class="badge badge-navy">Akademisyen Ekledi</span>`
             : a.source === "professor_edited"
-              ? `<span class="badge badge-amber">Düzenlendi</span>`
-              : `<span class="badge badge-neutral">Sistem Önerisi</span>`;
+              ? `<span class="badge badge-amber">Akademisyen Düzenledi</span>`
+              : a.source === "admin_added"
+                ? `<span class="badge badge-navy">TTO Ekledi</span>`
+                : a.source === "admin_edited"
+                  ? `<span class="badge badge-amber">TTO Düzenledi</span>`
+                  : `<span class="badge badge-neutral">Sistem Önerisi</span>`;
         return `
           <li class="detail-item">
             <div style="display:flex; justify-content:space-between; gap:0.5rem; flex-wrap:wrap; margin-block-end:0.3rem;">
@@ -817,6 +849,430 @@ function renderConsultingAreaList(
       })
       .join("")}
   </ul>`;
+}
+
+function startAdminConsultingEdit(r: ResearcherDetail): void {
+  isEditingDetailConsulting = true;
+  const seed =
+    r.approvedConsultingAreas.length > 0
+      ? r.approvedConsultingAreas
+      : r.aiSuggestedAreas;
+  adminWorkingAreas =
+    seed.length > 0
+      ? seed.map((a) => ({
+          ...a,
+          targetSectors: [...a.targetSectors],
+        }))
+      : [
+          {
+            id: makeAreaId(),
+            title: "",
+            description: "",
+            targetSectors: [],
+            evidence: "",
+            source: "admin_added",
+          },
+        ];
+  adminWorkingNotes = r.professorNotes || "";
+}
+
+function syncAdminAreasFromDom(root: HTMLElement): void {
+  const cards = root.querySelectorAll<HTMLElement>(
+    "#admin-areas-editor-list .consulting-card"
+  );
+  const next: ConsultingArea[] = [];
+
+  cards.forEach((card) => {
+    const id = card.dataset.areaId || makeAreaId();
+    const origSource =
+      (card.dataset.source as ConsultingArea["source"]) || "admin_added";
+    const origTitle = card.dataset.origTitle || "";
+    const origDesc = card.dataset.origDesc || "";
+    const origSectors = card.dataset.origSectors || "";
+    const evidence = card.dataset.evidence || "";
+
+    const title = (
+      card.querySelector<HTMLInputElement>('input[name="admin_area_title"]')
+        ?.value || ""
+    ).trim();
+    const description = (
+      card.querySelector<HTMLTextAreaElement>(
+        'textarea[name="admin_area_desc"]'
+      )?.value || ""
+    ).trim();
+    const sectorsRaw =
+      card.querySelector<HTMLInputElement>('input[name="admin_area_sectors"]')
+        ?.value || "";
+    const targetSectors = sectorsRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    let nextSource: ConsultingArea["source"] = origSource;
+    if (
+      origSource !== "admin_added" &&
+      (title !== origTitle ||
+        description !== origDesc ||
+        targetSectors.join(", ") !== origSectors)
+    ) {
+      nextSource = "admin_edited";
+    }
+
+    next.push({
+      id,
+      title,
+      description,
+      targetSectors,
+      evidence,
+      source: nextSource,
+    });
+  });
+
+  adminWorkingAreas = next;
+  const notesEl = root.querySelector<HTMLTextAreaElement>(
+    'textarea[name="admin_professor_notes"]'
+  );
+  if (notesEl) {
+    adminWorkingNotes = notesEl.value;
+  }
+}
+
+async function commitAdminConsultingSave(payload: {
+  researcherId: number;
+  areas: ConsultingArea[];
+  professorNotes: string | null;
+}): Promise<void> {
+  const saveBtn = document.getElementById(
+    "btn-admin-save-consulting"
+  ) as HTMLButtonElement | null;
+  if (saveBtn) saveBtn.disabled = true;
+
+  try {
+    const res = await fetch(
+      `/api/admin/researchers/${payload.researcherId}/consulting-areas`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          areas: payload.areas,
+          professorNotes: payload.professorNotes,
+        }),
+      }
+    );
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      showStatus(
+        json.error || "Danışmanlık alanları güncellenemedi.",
+        "error"
+      );
+      return;
+    }
+
+    if (json.researcher) {
+      activeDetailResearcher = json.researcher as ResearcherDetail;
+    }
+    isEditingDetailConsulting = false;
+    renderAdminConsultingSection();
+    showStatus("Danışmanlık alanları başarıyla güncellendi.", "success");
+    await loadOverview();
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
+
+function renderAdminConsultingSection(): void {
+  const host = document.getElementById("admin-consulting-section");
+  const r = activeDetailResearcher;
+  if (!host || !r) return;
+
+  const tabBtn = document.getElementById("tab-consulting");
+  if (tabBtn) {
+    tabBtn.textContent = `Danışmanlık & CV (${r.approvedConsultingAreas.length || r.aiSuggestedAreas.length})`;
+  }
+
+  const hasProfessorApproved =
+    r.workflowStatus === "approved" || r.approvedConsultingAreas.length > 0;
+
+  if (!isEditingDetailConsulting) {
+    host.innerHTML = `
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-block:1rem 0.6rem;">
+        <h3 id="admin-consulting-heading" style="font-size:1rem; margin:0;">Onaylanan Sanayi Danışmanlık Alanları</h3>
+        <button type="button" id="btn-admin-start-edit-consulting" class="btn btn-secondary btn-sm">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+          <span>${hasProfessorApproved ? "Danışmanlık Alanlarını Düzenle" : "Danışmanlık Alanlarını Belirle / Düzenle"}</span>
+        </button>
+      </div>
+      ${renderConsultingAreaList(
+        r.approvedConsultingAreas,
+        "Akademisyen henüz danışmanlık alanı seçimini onaylayıp kaydetmedi."
+      )}
+      ${
+        r.professorNotes
+          ? `<div class="detail-item" style="margin-block-start:1rem;">
+               <strong>Akademisyen / TTO Ek Notu &amp; Altyapı Bilgisi</strong>
+               <div>${escapeHtml(r.professorNotes)}</div>
+             </div>`
+          : ""
+      }
+      ${
+        r.aiSuggestedAreas.length > 0
+          ? `<details style="margin-block-start:1.25rem;">
+               <summary style="cursor:pointer; font-weight:600; color:var(--text-muted);">
+                 İlk Yapay Zeka Top 5 Önerisini Gör (${r.aiSuggestedAreas.length})
+               </summary>
+               <div style="margin-block-start:0.75rem;">
+                 ${renderConsultingAreaList(r.aiSuggestedAreas, "")}
+               </div>
+             </details>`
+          : ""
+      }
+    `;
+
+    document
+      .getElementById("btn-admin-start-edit-consulting")
+      ?.addEventListener("click", () => {
+        startAdminConsultingEdit(r);
+        renderAdminConsultingSection();
+      });
+    return;
+  }
+
+  const cardsHtml =
+    adminWorkingAreas.length === 0
+      ? `<div class="empty-state" style="border: 1.5px dashed var(--border); border-radius: var(--radius-md); margin-block-end: 0.85rem; padding: 1.25rem;">
+           Listede danışmanlık alanı kalmadı. Kaydederseniz onaylı liste temizlenir veya <strong>"+ Yeni Danışmanlık Alanı Ekle"</strong> ile yeni alan ekleyebilirsiniz.
+         </div>`
+      : adminWorkingAreas
+          .map((area, idx) => {
+            const titleId = `adm-area-title-${area.id}`;
+            const descId = `adm-area-desc-${area.id}`;
+            const secId = `adm-area-sec-${area.id}`;
+            const badgeHtml =
+              area.source === "professor_added"
+                ? `<span class="badge badge-navy">Akademisyen Ekledi</span>`
+                : area.source === "professor_edited"
+                  ? `<span class="badge badge-amber">Akademisyen Düzenledi</span>`
+                  : area.source === "admin_added"
+                    ? `<span class="badge badge-navy">TTO Ekledi</span>`
+                    : area.source === "admin_edited"
+                      ? `<span class="badge badge-amber">TTO Düzenledi</span>`
+                      : `<span class="badge badge-neutral">Sistem Önerisi</span>`;
+
+            return `
+              <div
+                class="consulting-card"
+                data-area-id="${escapeHtml(area.id)}"
+                data-source="${escapeHtml(area.source)}"
+                data-orig-title="${escapeHtml(area.title)}"
+                data-orig-desc="${escapeHtml(area.description)}"
+                data-orig-sectors="${escapeHtml(area.targetSectors.join(", "))}"
+                data-evidence="${escapeHtml(area.evidence)}"
+              >
+                <div class="consulting-card-header">
+                  <div style="display:flex; align-items:center; gap:0.5rem;">
+                    <strong style="font-size:0.94rem;">${idx + 1}. Danışmanlık Alanı</strong>
+                    ${badgeHtml}
+                  </div>
+                  <button
+                    type="button"
+                    class="btn btn-danger btn-sm"
+                    data-admin-remove-area="${escapeHtml(area.id)}"
+                  >
+                    Bu Alanı Sil
+                  </button>
+                </div>
+
+                <div class="field">
+                  <label for="${escapeHtml(titleId)}">
+                    Danışmanlık Alanı Başlığı <span class="req-star" aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    id="${escapeHtml(titleId)}"
+                    name="admin_area_title"
+                    required
+                    minlength="3"
+                    value="${escapeHtml(area.title)}"
+                    placeholder="Örn: Teknik Tekstillerde Güç Tutuşurluk ve Performans Testleri"
+                  >
+                </div>
+
+                <div class="field">
+                  <label for="${escapeHtml(descId)}">
+                    Sanayi Uygulama Kapsamı / Açıklama <span class="req-star" aria-hidden="true">*</span>
+                  </label>
+                  <textarea
+                    id="${escapeHtml(descId)}"
+                    name="admin_area_desc"
+                    rows="3"
+                    required
+                    minlength="5"
+                    placeholder="Firmalara sunulabilecek Ar-Ge, ürün geliştirme, test veya teknik danışmanlık kapsamı..."
+                  >${escapeHtml(area.description)}</textarea>
+                </div>
+
+                <div class="field" style="margin-block-end: ${area.evidence ? "0.55rem" : "0"};">
+                  <label for="${escapeHtml(secId)}">Hedef Sanayi Sektörleri (Virgülle Ayırın)</label>
+                  <input
+                    type="text"
+                    id="${escapeHtml(secId)}"
+                    name="admin_area_sectors"
+                    value="${escapeHtml(area.targetSectors.join(", "))}"
+                    placeholder="Örn: Tekstil ve Halı Sanayi, Kompozit Malzemeler, Otomotiv"
+                  >
+                </div>
+
+                ${
+                  area.evidence
+                    ? `<div class="evidence-callout"><strong>AKBİS / CV Dayanağı:</strong> ${escapeHtml(area.evidence)}</div>`
+                    : ""
+                }
+              </div>
+            `;
+          })
+          .join("");
+
+  const warningBannerHtml = hasProfessorApproved
+    ? `<div style="margin-block-end: 0.9rem; padding: 0.75rem 0.95rem; border-radius: var(--radius-sm); background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); font-size: 0.84rem; font-weight: 500;">
+         <strong>Uyarı:</strong> Bu danışmanlık alanları akademisyen tarafından seçilip onaylanmış son halidir. Kaydettiğinizde onaylı danışmanlık listesi güncellenecektir.
+       </div>`
+    : "";
+
+  host.innerHTML = `
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.65rem; margin-block:1rem 0.65rem;">
+      <h3 id="admin-consulting-heading" style="font-size:1rem; margin:0;">Danışmanlık Alanlarını Düzenle (Yönetici)</h3>
+      <div style="display:flex; flex-wrap:wrap; gap:0.45rem;">
+        ${
+          r.aiSuggestedAreas.length > 0
+            ? `<button type="button" id="btn-admin-load-ai-areas" class="btn btn-secondary btn-sm">Önerilen Top 5'i Aktar</button>`
+            : ""
+        }
+        <button type="button" id="btn-admin-cancel-consulting" class="btn btn-secondary btn-sm">Vazgeç</button>
+      </div>
+    </div>
+
+    ${warningBannerHtml}
+
+    <form id="admin-consulting-form" action="#" method="POST" aria-labelledby="admin-consulting-heading">
+      <div id="admin-areas-editor-list">${cardsHtml}</div>
+
+      <div style="margin-block: 0.65rem 1rem;">
+        <button type="button" id="btn-admin-add-area" class="btn btn-secondary btn-sm">
+          + Yeni Danışmanlık Alanı Ekle
+        </button>
+      </div>
+
+      <div class="field">
+        <label for="admin-professor-notes">Akademisyen / TTO Ek Notu ve Altyapı Bilgisi</label>
+        <textarea
+          id="admin-professor-notes"
+          name="admin_professor_notes"
+          rows="2"
+          placeholder="Laboratuvar, test altyapısı veya danışmanlık kapsamına dair ek notlar..."
+        >${escapeHtml(adminWorkingNotes)}</textarea>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0.55rem; padding-block-start:0.5rem; border-block-start:1px solid var(--border-subtle);">
+        <button type="button" id="btn-admin-cancel-consulting-bottom" class="btn btn-secondary">Vazgeç</button>
+        <button type="submit" id="btn-admin-save-consulting" class="btn btn-primary">Değişiklikleri Kaydet</button>
+      </div>
+    </form>
+  `;
+
+  const cancelEdit = () => {
+    isEditingDetailConsulting = false;
+    renderAdminConsultingSection();
+  };
+
+  document
+    .getElementById("btn-admin-cancel-consulting")
+    ?.addEventListener("click", cancelEdit);
+  document
+    .getElementById("btn-admin-cancel-consulting-bottom")
+    ?.addEventListener("click", cancelEdit);
+
+  document
+    .getElementById("btn-admin-load-ai-areas")
+    ?.addEventListener("click", () => {
+      syncAdminAreasFromDom(host);
+      adminWorkingAreas = r.aiSuggestedAreas.map((a) => ({
+        ...a,
+        targetSectors: [...a.targetSectors],
+      }));
+      renderAdminConsultingSection();
+    });
+
+  document
+    .getElementById("btn-admin-add-area")
+    ?.addEventListener("click", () => {
+      syncAdminAreasFromDom(host);
+      adminWorkingAreas.push({
+        id: makeAreaId(),
+        title: "",
+        description: "",
+        targetSectors: [],
+        evidence: "",
+        source: "admin_added",
+      });
+      renderAdminConsultingSection();
+      const lastInput = host.querySelector<HTMLInputElement>(
+        "#admin-areas-editor-list .consulting-card:last-child input[name='admin_area_title']"
+      );
+      lastInput?.focus();
+    });
+
+  host
+    .querySelector("#admin-areas-editor-list")
+    ?.addEventListener("click", (e) => {
+      const rmBtn = (e.target as HTMLElement).closest<HTMLButtonElement>(
+        "button[data-admin-remove-area]"
+      );
+      if (!rmBtn) return;
+      const areaId = rmBtn.dataset.adminRemoveArea;
+      if (!areaId) return;
+      syncAdminAreasFromDom(host);
+      adminWorkingAreas = adminWorkingAreas.filter((a) => a.id !== areaId);
+      renderAdminConsultingSection();
+    });
+
+  const form = document.getElementById(
+    "admin-consulting-form"
+  ) as HTMLFormElement | null;
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      const firstInvalid = form.querySelector<HTMLElement>(":invalid");
+      firstInvalid?.focus();
+      return;
+    }
+
+    syncAdminAreasFromDom(host);
+    const payload = {
+      researcherId: r.id,
+      areas: adminWorkingAreas,
+      professorNotes: adminWorkingNotes.trim() || null,
+    };
+
+    if (hasProfessorApproved) {
+      pendingConsultingSavePayload = payload;
+      const fullTitle = `${r.title ? r.title + " " : ""}${r.fullName}`;
+      const confirmTxt = document.getElementById("confirm-consulting-text");
+      if (confirmTxt) {
+        confirmTxt.textContent = `Bu danışmanlık alanları ${fullTitle} tarafından seçilip onaylanmıştır. Akademisyenin seçtiği bu alanları değiştirmek istediğinize emin misiniz?`;
+      }
+      const confirmDlg = document.getElementById(
+        "confirm-consulting-dialog"
+      ) as HTMLDialogElement | null;
+      if (confirmDlg) {
+        confirmDlg.returnValue = "";
+        confirmDlg.showModal();
+      }
+      return;
+    }
+
+    await commitAdminConsultingSave(payload);
+  });
 }
 
 function wireDetailTabs(container: HTMLElement): void {
@@ -880,7 +1336,10 @@ function wireDetailTabs(container: HTMLElement): void {
   }
 }
 
-async function openDetailDialog(researcherId: number): Promise<void> {
+async function openDetailDialog(
+  researcherId: number,
+  options?: { startEditingConsulting?: boolean }
+): Promise<void> {
   const res = await fetch(`/api/admin/researchers/${researcherId}`);
   const json = await res.json();
   if (!res.ok) {
@@ -889,6 +1348,12 @@ async function openDetailDialog(researcherId: number): Promise<void> {
   }
 
   const r = json.researcher as ResearcherDetail;
+  activeDetailResearcher = r;
+  if (options?.startEditingConsulting) {
+    startAdminConsultingEdit(r);
+  } else {
+    isEditingDetailConsulting = false;
+  }
   const d = r.akbisData;
 
   const titleEl = document.getElementById("detail-dialog-title");
@@ -980,31 +1445,7 @@ async function openDetailDialog(researcherId: number): Promise<void> {
     <div role="tabpanel" aria-labelledby="tab-consulting" tabindex="0">
       <div class="tabpanel-inner">
         ${cvSectionHtml}
-        <h3 style="font-size:1rem; margin-block:1rem 0.5rem;">Onaylanan Sanayi Danışmanlık Alanları</h3>
-        ${renderConsultingAreaList(
-          r.approvedConsultingAreas,
-          "Akademisyen henüz danışmanlık alanı seçimini onaylayıp kaydetmedi."
-        )}
-        ${
-          r.professorNotes
-            ? `<div class="detail-item" style="margin-block-start:1rem;">
-                 <strong>Akademisyen Ek Notu / Altyapı Bilgisi</strong>
-                 <div>${escapeHtml(r.professorNotes)}</div>
-               </div>`
-            : ""
-        }
-        ${
-          r.aiSuggestedAreas.length > 0
-            ? `<details style="margin-block-start:1.25rem;">
-                 <summary style="cursor:pointer; font-weight:600; color:var(--text-muted);">
-                   İlk Yapay Zeka Top 5 Önerisini Gör (${r.aiSuggestedAreas.length})
-                 </summary>
-                 <div style="margin-block-start:0.75rem;">
-                   ${renderConsultingAreaList(r.aiSuggestedAreas, "")}
-                 </div>
-               </details>`
-            : ""
-        }
+        <div id="admin-consulting-section"></div>
       </div>
     </div>
 
@@ -1201,9 +1642,12 @@ async function openDetailDialog(researcherId: number): Promise<void> {
   `;
 
   wireDetailTabs(bodyEl);
+  renderAdminConsultingSection();
 
   const dlg = document.getElementById("detail-dialog") as HTMLDialogElement | null;
-  dlg?.showModal();
+  if (dlg && !dlg.open) {
+    dlg.showModal();
+  }
 }
 
 function initEventListeners(): void {
@@ -1667,6 +2111,8 @@ function initEventListeners(): void {
         await openInviteDialog(id, false);
       } else if (action === "detail") {
         await openDetailDialog(id);
+      } else if (action === "edit-consulting") {
+        await openDetailDialog(id, { startEditingConsulting: true });
       } else if (action === "sync") {
         target.disabled = true;
         try {
@@ -1700,6 +2146,20 @@ function initEventListeners(): void {
         }
       }
     });
+
+  // Approved consulting areas override confirmation dialog close hook
+  const confirmConsultingDlg = document.getElementById(
+    "confirm-consulting-dialog"
+  ) as HTMLDialogElement | null;
+  confirmConsultingDlg?.addEventListener("close", async () => {
+    const choice = confirmConsultingDlg.returnValue;
+    confirmConsultingDlg.returnValue = "";
+    const payload = pendingConsultingSavePayload;
+    pendingConsultingSavePayload = null;
+
+    if (choice !== "confirm" || !payload) return;
+    await commitAdminConsultingSave(payload);
+  });
 
   // Delete confirmation dialog close hook (modern-web-guidance: reset dialog.returnValue = '')
   const delDlg = document.getElementById(

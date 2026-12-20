@@ -648,6 +648,54 @@ export async function saveApprovedConsultingAreas(params: {
   );
 }
 
+export async function adminUpdateConsultingAreas(params: {
+  researcherId: number;
+  areas: ConsultingArea[];
+  professorNotes?: string | null;
+}): Promise<boolean> {
+  const db = getDb();
+  if (params.areas.length > 0) {
+    const res = await db.query(
+      `
+      UPDATE researchers
+      SET
+        approved_consulting_areas = $2::jsonb,
+        professor_notes = $3,
+        workflow_status = 'approved',
+        approved_at = COALESCE(approved_at, NOW()),
+        updated_at = NOW()
+      WHERE id = $1
+      `,
+      [
+        params.researcherId,
+        JSON.stringify(params.areas),
+        params.professorNotes ?? null,
+      ]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  const res = await db.query(
+    `
+    UPDATE researchers
+    SET
+      approved_consulting_areas = '[]'::jsonb,
+      professor_notes = $2,
+      approved_at = NULL,
+      workflow_status = CASE
+        WHEN jsonb_array_length(ai_suggested_areas) > 0 THEN 'ai_generated'
+        WHEN EXISTS (SELECT 1 FROM researcher_cvs c WHERE c.researcher_id = researchers.id) THEN 'cv_uploaded'
+        WHEN invite_token IS NOT NULL THEN 'invited'
+        ELSE 'scraped'
+      END,
+      updated_at = NOW()
+    WHERE id = $1
+    `,
+    [params.researcherId, params.professorNotes ?? null]
+  );
+  return (res.rowCount ?? 0) > 0;
+}
+
 export async function getSetting(key: string): Promise<string | null> {
   const db = getDb();
   const res = await db.query<{ value: string }>(

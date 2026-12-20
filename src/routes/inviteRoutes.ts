@@ -42,7 +42,13 @@ const ApprovePayloadSchema = z.object({
         targetSectors: z.array(z.string().trim()).default([]),
         evidence: z.string().trim().default(""),
         source: z
-          .enum(["ai", "professor_edited", "professor_added"])
+          .enum([
+            "ai",
+            "professor_edited",
+            "professor_added",
+            "admin_edited",
+            "admin_added",
+          ])
           .default("professor_added"),
       })
     )
