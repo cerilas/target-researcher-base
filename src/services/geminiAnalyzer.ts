@@ -268,11 +268,78 @@ export async function generateTop5ConsultingAreas(params: {
     );
   }
 
+  const akbisDossier = buildAkbisDossierText(params.researcher);
+  const isVertexExpressKey = apiKey.startsWith("AQ.");
+
+  if (isVertexExpressKey) {
+    const ai = new GoogleGenAI({
+      apiKey,
+      vertexai: true,
+      httpOptions: { timeout: 50_000 },
+    });
+
+    const parts: Array<any> = [];
+    if (params.cv.mimeType === "application/pdf") {
+      parts.push({
+        inlineData: {
+          data: params.cv.fileData.toString("base64"),
+          mimeType: "application/pdf",
+        },
+      });
+      parts.push({
+        text: `Ekteki PDF dosyası akademisyenin yüklediği güncel CV'dir (${params.cv.filename}).\n\nAşağıda ise aynı akademisyenin AKBİS sisteminden çekilen tüm akademik verileri yer almaktadır:\n\n${akbisDossier}\n\nLütfen hem ekteki güncel CV'yi hem de AKBİS verilerini sentezleyerek akademisyenin sanayiye danışmanlık verebileceği Top 5 alanı JSON şemasına uygun olarak çıkar.`,
+      });
+    } else {
+      const cvText = params.cv.extractedText || "";
+      parts.push({
+        text: `=== AKADEMİSYENİN YÜKLEDİĞİ GÜNCEL CV (${params.cv.filename}) ===\n${cvText}\n\n${akbisDossier}\n\nLütfen hem güncel CV'yi hem de AKBİS verilerini sentezleyerek akademisyenin sanayiye danışmanlık verebileceği Top 5 alanı JSON şemasına uygun olarak çıkar.`,
+      });
+    }
+
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model,
+        contents: [{ role: "user", parts }],
+        config: {
+          systemInstruction: SYSTEM_INSTRUCTION,
+          responseMimeType: "application/json",
+          responseJsonSchema: CONSULTING_RESPONSE_JSON_SCHEMA,
+        },
+      }),
+      55_000,
+      "Yapay zeka analizi"
+    );
+
+    const rawText = response.text;
+    if (!rawText) {
+      throw new Error("Yapay zeka boş yanıt döndürdü. Lütfen tekrar deneyin.");
+    }
+
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawText);
+    } catch {
+      throw new Error("Yapay zeka yanıtı geçerli bir JSON formatında ayrıştırılamadı.");
+    }
+
+    const validated = ConsultingResponseZod.parse(parsedJson);
+    return validated.areas.slice(0, 5).map((item) => ({
+      id: crypto.randomUUID(),
+      title: item.title.trim(),
+      description: item.description.trim(),
+      targetSectors: item.targetSectors
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 5),
+      evidence: item.evidence.trim(),
+      source: "ai" as const,
+    }));
+  }
+
   const ai = new GoogleGenAI({
     apiKey,
     httpOptions: { timeout: 45_000 },
   });
-  const akbisDossier = buildAkbisDossierText(params.researcher);
 
   const inputBlocks: Array<any> = [];
 
@@ -347,6 +414,29 @@ export async function testGeminiConnection(
 
   if (!apiKey) {
     throw new Error("Test edilecek Gemini API anahtarı bulunamadı.");
+  }
+
+  const isVertexExpressKey = apiKey.startsWith("AQ.");
+
+  if (isVertexExpressKey) {
+    const ai = new GoogleGenAI({
+      apiKey,
+      vertexai: true,
+      httpOptions: { timeout: 20_000 },
+    });
+    const response = await withTimeout(
+      ai.models.generateContent({
+        model,
+        contents: "Sadece 'OK' yaz.",
+      }),
+      20_000,
+      "Vertex AI bağlantı testi"
+    );
+    return {
+      ok: true,
+      model,
+      message: `Bağlantı başarılı (${model} - Vertex Express): ${(response.text || "OK").trim().slice(0, 40)}`,
+    };
   }
 
   const ai = new GoogleGenAI({
